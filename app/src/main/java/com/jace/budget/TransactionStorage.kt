@@ -1,0 +1,39 @@
+package com.jace.budget
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+object TransactionStorage {
+    private const val PREFS = "budget_prefs"
+    private const val KEY = "transactions"
+
+    fun save(context: Context, list: List<Transaction>) {
+        val array = JSONArray()
+        list.forEach {
+            array.put(JSONObject().apply {
+                put("amount", it.amount)
+                put("isExpense", it.isExpense)
+                put("note", it.note)
+                put("date", it.date)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, array.toString()).apply()
+    }
+
+    fun load(context: Context): List<Transaction> {
+        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null) ?: return emptyList()
+        val array = JSONArray(json)
+        return List(array.length()) { i ->
+            val o = array.getJSONObject(i)
+            Transaction(
+                o.getDouble("amount"),
+                o.getBoolean("isExpense"),
+                o.getString("note"),
+                o.getLong("date")
+            )
+        }
+    }
+}

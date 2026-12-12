@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import kotlin.Boolean
 import kotlin.Double
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,7 +53,12 @@ fun timeOf(time: Long): String =
 
 @Composable
 fun BudgetScreen() {
-    val transactions = remember { mutableStateListOf<Transaction>() }
+    val context = LocalContext.current
+    val transactions = remember {
+        mutableStateListOf<Transaction>().apply {
+            addAll(TransactionStorage.load(context))
+        }
+    }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var budgetText by remember { mutableStateOf("") }
@@ -73,6 +79,7 @@ fun BudgetScreen() {
         val amount = amountText.toDoubleOrNull()
         if (amount != null) {
             transactions.add(0, Transaction(amount, isExpense, noteText))
+            TransactionStorage.save(context,transactions)
             amountText = ""
             noteText = ""
         }
