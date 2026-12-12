@@ -62,7 +62,7 @@ fun BudgetScreen() {
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var budgetText by remember { mutableStateOf("") }
-    var dailyBudget by remember { mutableStateOf(0.0) }
+    var dailyBudget by remember { mutableStateOf(TransactionStorage.loadBudget(context)) }
 
     val balance = transactions.sumOf {
         if (it.isExpense) -it.amount else it.amount
@@ -79,7 +79,7 @@ fun BudgetScreen() {
         val amount = amountText.toDoubleOrNull()
         if (amount != null) {
             transactions.add(0, Transaction(amount, isExpense, noteText))
-            TransactionStorage.save(context,transactions)
+            TransactionStorage.save(context, transactions)
             amountText = ""
             noteText = ""
         }
@@ -104,10 +104,14 @@ fun BudgetScreen() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { dailyBudget = budgetText.toDoubleOrNull() ?: 0.0 }) {
+            Button(onClick = {
+                dailyBudget = budgetText.toDoubleOrNull() ?: 0.0
+                TransactionStorage.saveBudget(context, dailyBudget)
+            }) {
                 Text("Set")
             }
         }
+
 
         if (dailyBudget > 0) {
             Spacer(Modifier.height(8.dp))

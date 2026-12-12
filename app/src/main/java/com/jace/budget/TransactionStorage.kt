@@ -36,4 +36,13 @@ object TransactionStorage {
             )
         }
     }
+
+    fun saveBudget(context: Context, value: Double) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("daily_budget", value.toString()).apply()
+    }
+
+    fun loadBudget(context: Context): Double =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("daily_budget", null)?.toDoubleOrNull() ?: 0.0
 }
