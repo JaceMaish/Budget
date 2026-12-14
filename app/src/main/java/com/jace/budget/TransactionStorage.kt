@@ -16,6 +16,7 @@ object TransactionStorage {
                 put("isExpense", it.isExpense)
                 put("note", it.note)
                 put("date", it.date)
+                put("category", it.category)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -32,7 +33,8 @@ object TransactionStorage {
                 o.getDouble("amount"),
                 o.getBoolean("isExpense"),
                 o.getString("note"),
-                o.getLong("date")
+                o.getLong("date"),
+                category=o.optString("categories","Other")
             )
         }
     }
