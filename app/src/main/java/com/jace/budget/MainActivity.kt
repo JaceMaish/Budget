@@ -47,7 +47,8 @@ data class Transaction(
     val amount: Double,
     val isExpense: Boolean,
     val note: String,
-    val date: Long = System.currentTimeMillis()
+    val date: Long = System.currentTimeMillis(),
+    val category: String = "Other"
 )
 
 fun formatKsh(amount: Double): String {
