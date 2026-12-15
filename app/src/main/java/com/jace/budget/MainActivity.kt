@@ -1,6 +1,7 @@
 
 package com.jace.budget
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Share
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -132,6 +134,19 @@ fun formatKsh(amount: Double): String {
     return "KSh " +
             NumberFormat.getNumberInstance(Locale("en", "KE"))
                 .format(amount)
+}
+
+fun exportTransactionsCsv(transactions: List<Transaction>): String {
+    val sb = StringBuilder()
+    sb.append("Date,Type,Category,Amount (KES),Note\n")
+    val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    transactions.forEach { t ->
+        val dateStr = sdf.format(Date(t.date))
+        val type = if (t.isExpense) "Expense" else "Income"
+        val noteSafe = t.note.replace(",", " ")
+        sb.append("$dateStr,$type,${t.category},${t.amount},$noteSafe\n")
+    }
+    return sb.toString()
 }
 
 fun timeOf(time: Long): String {
@@ -281,6 +296,30 @@ fun BudgetScreen(onLock: () -> Unit) {
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        modifier = Modifier.size(42.dp),
+                        onClick = {
+                            val csv = exportTransactionsCsv(transactions)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "MyUpkeep Transactions Backup")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Export Transactions CSV"))
+                        }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Export data",
+                                tint = Green,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = CardDark,
