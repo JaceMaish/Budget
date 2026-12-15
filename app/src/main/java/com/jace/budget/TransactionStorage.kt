@@ -66,4 +66,14 @@ object TransactionStorage {
     fun loadMonthlyBudget(context: Context): Double =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("monthly_budget", null)?.toDoubleOrNull() ?: 0.0
+
+    fun saveDarkMode(context: Context, isDark: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("dark_mode", isDark).apply()
+    }
+
+    fun loadDarkMode(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("dark_mode", true)
+    }
 }

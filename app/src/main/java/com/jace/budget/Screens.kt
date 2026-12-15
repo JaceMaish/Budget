@@ -39,12 +39,18 @@ fun MainAppScaffold(onLock: () -> Unit) {
     }
     var dailyBudget by remember { mutableDoubleStateOf(TransactionStorage.loadBudget(context)) }
     var monthlyBudgetGoal by remember { mutableDoubleStateOf(TransactionStorage.loadMonthlyBudget(context)) }
+    var isDarkMode by remember { mutableStateOf(TransactionStorage.loadDarkMode(context)) }
+
+    val currentBg = if (isDarkMode) BgDark else Color(0xFFF5F7F6)
+    val currentCard = if (isDarkMode) CardDark else Color.White
+    val currentText = if (isDarkMode) DarkText else Color(0xFF172B25)
+    val currentSubtext = if (isDarkMode) SubtextGray else Color.Gray
 
     Scaffold(
-        containerColor = BgDark,
+        containerColor = currentBg,
         bottomBar = {
             NavigationBar(
-                containerColor = CardDark,
+                containerColor = currentCard,
                 contentColor = Green
             ) {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -68,9 +74,9 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Green,
                         selectedTextColor = Green,
-                        unselectedIconColor = SubtextGray,
-                        unselectedTextColor = SubtextGray,
-                        indicatorColor = LightGreen
+                        unselectedIconColor = currentSubtext,
+                        unselectedTextColor = currentSubtext,
+                        indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                 )
 
@@ -92,9 +98,9 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Green,
                         selectedTextColor = Green,
-                        unselectedIconColor = SubtextGray,
-                        unselectedTextColor = SubtextGray,
-                        indicatorColor = LightGreen
+                        unselectedIconColor = currentSubtext,
+                        unselectedTextColor = currentSubtext,
+                        indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                 )
             }
@@ -122,6 +128,14 @@ fun MainAppScaffold(onLock: () -> Unit) {
                         transactions.add(0, newTx)
                         TransactionStorage.save(context, transactions)
                     },
+                    isDarkMode = isDarkMode,
+                    onToggleDarkMode = {
+                        isDarkMode = !isDarkMode
+                        TransactionStorage.saveDarkMode(context, isDarkMode)
+                    },
+                    currentCard = currentCard,
+                    currentText = currentText,
+                    currentSubtext = currentSubtext,
                     onLock = onLock
                 )
             }
@@ -131,7 +145,11 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     onDeleteTransaction = { tx ->
                         transactions.remove(tx)
                         TransactionStorage.save(context, transactions)
-                    }
+                    },
+                    isDarkMode = isDarkMode,
+                    currentCard = currentCard,
+                    currentText = currentText,
+                    currentSubtext = currentSubtext
                 )
             }
         }
@@ -146,6 +164,11 @@ fun DashboardScreen(
     monthlyBudgetGoal: Double,
     onUpdateMonthlyBudget: (Double) -> Unit,
     onAddTransaction: (Transaction) -> Unit,
+    isDarkMode: Boolean,
+    onToggleDarkMode: () -> Unit,
+    currentCard: Color,
+    currentText: Color,
+    currentSubtext: Color,
     onLock: () -> Unit
 ) {
     val context = LocalContext.current
@@ -249,7 +272,7 @@ fun DashboardScreen(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "Take control of your money.",
-                    color = SubtextGray,
+                    color = currentSubtext,
                     fontSize = 14.sp
                 )
             }
@@ -257,7 +280,23 @@ fun DashboardScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = CardDark,
+                    color = currentCard,
+                    modifier = Modifier.size(42.dp),
+                    onClick = onToggleDarkMode
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isDarkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = "Toggle theme",
+                            tint = Green,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = currentCard,
                     modifier = Modifier.size(42.dp),
                     onClick = {
                         val csv = exportTransactionsCsv(transactions)
@@ -281,7 +320,7 @@ fun DashboardScreen(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = CardDark,
+                    color = currentCard,
                     modifier = Modifier.size(42.dp),
                     onClick = onLock
                 ) {
@@ -291,21 +330,6 @@ fun DashboardScreen(
                             contentDescription = "Lock app",
                             tint = Green,
                             modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = LightGreen,
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = Green,
-                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -342,24 +366,24 @@ fun DashboardScreen(
         Spacer(Modifier.height(20.dp))
 
         // MONTHLY OVERVIEW
-        Text("Monthly Overview", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Text("Monthly Overview", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = currentText)
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SummaryCard(title = "Income", amount = monthlyIncome, color = Green, modifier = Modifier.weight(1f))
-            SummaryCard(title = "Expenses", amount = monthlyExpenses, color = Red, modifier = Modifier.weight(1f))
+            SummaryCard(title = "Income", amount = monthlyIncome, color = Green, modifier = Modifier.weight(1f), currentCard = currentCard, currentSubtext = currentSubtext)
+            SummaryCard(title = "Expenses", amount = monthlyExpenses, color = Red, modifier = Modifier.weight(1f), currentCard = currentCard, currentSubtext = currentSubtext)
         }
 
         if (categoryExpenses.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
-            Text("Spending by Category", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+            Text("Spending by Category", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = currentText)
             Spacer(Modifier.height(12.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CardDark)
+                colors = CardDefaults.cardColors(containerColor = currentCard)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     categoryExpenses.forEach { (cat, amount) ->
@@ -372,16 +396,16 @@ fun DashboardScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     CategoryBadge(iconKey = categoryToIconKey(cat), color = Green, size = 32.dp, iconSize = 16.dp)
-                                    Text(cat, fontWeight = FontWeight.Medium, color = DarkText, fontSize = 14.sp)
+                                    Text(cat, fontWeight = FontWeight.Medium, color = currentText, fontSize = 14.sp)
                                 }
-                                Text(formatKsh(amount), fontWeight = FontWeight.Bold, color = DarkText, fontSize = 14.sp)
+                                Text(formatKsh(amount), fontWeight = FontWeight.Bold, color = currentText, fontSize = 14.sp)
                             }
                             Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(
                                 progress = { percentage },
                                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                                 color = Green,
-                                trackColor = LightGreen
+                                trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                             )
                         }
                     }
@@ -394,22 +418,22 @@ fun DashboardScreen(
         // DAILY BUDGET
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardDark),
+            colors = CardDefaults.cardColors(containerColor = currentCard),
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Daily Spending Limit", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = DarkText)
+                Text("Daily Spending Limit", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = currentText)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = budgetText,
                     onValueChange = { budgetText = it },
                     label = { Text("Enter daily limit") },
-                    textStyle = LocalTextStyle.current.copy(color = Color.White),
+                    textStyle = LocalTextStyle.current.copy(color = currentText),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
-                        focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                        focusedTextColor = currentText, unfocusedTextColor = currentText,
+                        focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                        focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -430,13 +454,13 @@ fun DashboardScreen(
 
                 if (dailyBudget > 0) {
                     Spacer(Modifier.height(16.dp))
-                    Text("Today's spending: ${formatKsh(spentToday)} / ${formatKsh(dailyBudget)}", color = DarkText, fontSize = 14.sp)
+                    Text("Today's spending: ${formatKsh(spentToday)} / ${formatKsh(dailyBudget)}", color = currentText, fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth(),
                         color = if (spentToday > dailyBudget) Red else Green,
-                        trackColor = LightGreen
+                        trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                     if (spentToday > dailyBudget) {
                         Spacer(Modifier.height(8.dp))
@@ -451,22 +475,22 @@ fun DashboardScreen(
         // MONTHLY BUDGET GOAL
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardDark),
+            colors = CardDefaults.cardColors(containerColor = currentCard),
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Monthly Budget Goal", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = DarkText)
+                Text("Monthly Budget Goal", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = currentText)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = monthlyBudgetText,
                     onValueChange = { monthlyBudgetText = it },
                     label = { Text("Enter monthly goal") },
-                    textStyle = LocalTextStyle.current.copy(color = Color.White),
+                    textStyle = LocalTextStyle.current.copy(color = currentText),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
-                        focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                        focusedTextColor = currentText, unfocusedTextColor = currentText,
+                        focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                        focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -487,13 +511,13 @@ fun DashboardScreen(
 
                 if (monthlyBudgetGoal > 0) {
                     Spacer(Modifier.height(16.dp))
-                    Text("Monthly spent: ${formatKsh(monthlyExpenses)} / ${formatKsh(monthlyBudgetGoal)}", color = DarkText, fontSize = 14.sp)
+                    Text("Monthly spent: ${formatKsh(monthlyExpenses)} / ${formatKsh(monthlyBudgetGoal)}", color = currentText, fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { monthlyProgress },
                         modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                         color = if (monthlyExpenses > monthlyBudgetGoal) Red else Green,
-                        trackColor = LightGreen
+                        trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                     if (monthlyExpenses > monthlyBudgetGoal) {
                         Spacer(Modifier.height(8.dp))
@@ -506,18 +530,18 @@ fun DashboardScreen(
         Spacer(Modifier.height(22.dp))
 
         // ADD TRANSACTION
-        Text("Add Transaction", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Text("Add Transaction", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = currentText)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = amountText,
             onValueChange = { amountText = it; inputError = false },
             label = { Text("Amount (KSh)") },
-            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            textStyle = LocalTextStyle.current.copy(color = currentText),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
-                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                focusedTextColor = currentText, unfocusedTextColor = currentText,
+                focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -526,16 +550,16 @@ fun DashboardScreen(
             value = noteText,
             onValueChange = { noteText = it },
             label = { Text("Description") },
-            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            textStyle = LocalTextStyle.current.copy(color = currentText),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
-                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                focusedTextColor = currentText, unfocusedTextColor = currentText,
+                focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
             ),
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
-        Text("Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DarkText)
+        Text("Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             items(categories) { cat ->
@@ -567,7 +591,11 @@ fun DashboardScreen(
 @Composable
 fun TransactionsScreen(
     transactions: List<Transaction>,
-    onDeleteTransaction: (Transaction) -> Unit
+    onDeleteTransaction: (Transaction) -> Unit,
+    isDarkMode: Boolean,
+    currentCard: Color,
+    currentText: Color,
+    currentSubtext: Color
 ) {
     var filterCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
@@ -578,21 +606,21 @@ fun TransactionsScreen(
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
-        Text("All Transactions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Text("All Transactions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = currentText)
         Spacer(Modifier.height(4.dp))
-        Text("View and manage your recorded history.", color = SubtextGray, fontSize = 14.sp)
+        Text("View and manage your recorded history.", color = currentSubtext, fontSize = 14.sp)
         Spacer(Modifier.height(20.dp))
 
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             label = { Text("Search transactions...") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = SubtextGray) },
-            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = currentSubtext) },
+            textStyle = LocalTextStyle.current.copy(color = currentText),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
-                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                focusedTextColor = currentText, unfocusedTextColor = currentText,
+                focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
             ),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -600,7 +628,7 @@ fun TransactionsScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DarkText)
+        Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             item {
@@ -639,7 +667,7 @@ fun TransactionsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardDark),
+                    colors = CardDefaults.cardColors(containerColor = currentCard),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Row(
@@ -663,7 +691,7 @@ fun TransactionsScreen(
                                     transaction.note.ifBlank { if (transaction.isExpense) "Expense" else "Income" },
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp,
-                                    color = DarkText
+                                    color = currentText
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -699,5 +727,27 @@ fun TransactionsScreen(
         }
 
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+@Composable
+fun SummaryCard(
+    title: String,
+    amount: Double,
+    color: Color,
+    modifier: Modifier = Modifier,
+    currentCard: Color,
+    currentSubtext: Color
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = currentCard),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, color = currentSubtext, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(formatKsh(amount), color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
