@@ -1,10 +1,10 @@
+
 package com.jace.budget
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
+import com.jace.budget.ui.components.CategoryBadge
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -33,6 +36,22 @@ private val Red = Color(0xFFC62828)
 private val categories = listOf(
     "Food", "Transport", "Rent", "Airtime", "Personal", "Savings", "Other"
 )
+
+fun categoryToIconKey(category: String): String {
+    return when (category.lowercase()) {
+        "food" -> "restaurant"
+        "transport" -> "directions_bus"
+        "rent" -> "home"
+        "airtime" -> "wifi"
+        "personal" -> "shopping_bag"
+        "savings" -> "savings"
+        "school" -> "school"
+        "medical" -> "medical"
+        "entertainment" -> "entertainment"
+        "income" -> "income"
+        else -> "other"
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +121,7 @@ fun BudgetScreen() {
 
     var inputError by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Food") }
+    var filterCategory by remember { mutableStateOf("All") }
 
     val balance = transactions.sumOf {
         if (it.isExpense) -it.amount else it.amount
@@ -398,26 +418,32 @@ fun BudgetScreen() {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // CATEGORY PICKER
+            Text(
+                "Category",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = DarkText
+            )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                categories.forEach { category ->
+                items(categories) { cat ->
                     FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
-                        label = { Text(category) }
+                        selected = cat == selectedCategory,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat) }
                     )
                 }
             }
 
             if (inputError) {
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Please enter a valid amount greater than zero.",
                     color = Red,
@@ -465,16 +491,53 @@ fun BudgetScreen() {
 
             Spacer(Modifier.height(12.dp))
 
-            if (transactions.isEmpty()) {
+            Text(
+                "Filter by Category",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = DarkText
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                item {
+                    FilterChip(
+                        selected = filterCategory == "All",
+                        onClick = { filterCategory = "All" },
+                        label = { Text("All") }
+                    )
+                }
+                items(categories) { cat ->
+                    FilterChip(
+                        selected = filterCategory == cat,
+                        onClick = { filterCategory = cat },
+                        label = { Text(cat) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            val displayedTransactions = if (filterCategory == "All") {
+                transactions
+            } else {
+                transactions.filter { it.category == filterCategory }
+            }
+
+            if (displayedTransactions.isEmpty()) {
 
                 Text(
-                    "No transactions yet. Add your first transaction!",
+                    "No transactions found for this category.",
                     color = Color.Gray
                 )
 
             } else {
 
-                transactions.take(5).forEach { transaction ->
+                displayedTransactions.take(10).forEach { transaction ->
 
                     Row(
                         modifier = Modifier
@@ -484,26 +547,53 @@ fun BudgetScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
 
-                        Column(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-
-                            Text(
-                                transaction.note.ifBlank {
-                                    if (transaction.isExpense) {
-                                        "Expense"
-                                    } else {
-                                        "Income"
-                                    }
-                                },
-                                fontWeight = FontWeight.SemiBold
+                            CategoryBadge(
+                                iconKey = categoryToIconKey(transaction.category),
+                                color = if (transaction.isExpense) Red else Green,
+                                size = 38.dp,
+                                iconSize = 18.dp
                             )
 
-                            Text(
-                                timeOf(transaction.date),
-                                color = Color.Gray,
-                                fontSize = 12.sp
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
+                                Text(
+                                    transaction.note.ifBlank {
+                                        if (transaction.isExpense) {
+                                            "Expense"
+                                        } else {
+                                            "Income"
+                                        }
+                                    },
+                                    fontWeight = FontWeight.SemiBold
+                                )
+
+                                Spacer(Modifier.height(2.dp))
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        transaction.category,
+                                        color = Green,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text("•", color = Color.Gray, fontSize = 11.sp)
+                                    Text(
+                                        timeOf(transaction.date),
+                                        color = Color.Gray,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
                         }
 
                         Text(

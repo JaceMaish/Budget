@@ -34,7 +34,7 @@ object TransactionStorage {
                 o.getBoolean("isExpense"),
                 o.getString("note"),
                 o.getLong("date"),
-                category=o.optString("categories","Other")
+                category = o.optString("category", "Other")
             )
         }
     }

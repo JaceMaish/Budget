@@ -2,7 +2,6 @@ package com.jace.budget.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,19 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
@@ -49,13 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.jace.budget.data.entities.PaymentMethod
-import com.jace.budget.data.entities.TransactionEntity
-import com.jace.budget.data.entities.TransactionType
-import com.jace.budget.ui.theme.EmeraldPrimary
-import com.jace.budget.ui.theme.ExpenseRed
-import com.jace.budget.utils.CurrencyFormatter
-import com.jace.budget.utils.DateUtils
 
 fun categoryIcon(iconKey: String): ImageVector {
     return when (iconKey) {
@@ -70,14 +58,6 @@ fun categoryIcon(iconKey: String): ImageVector {
         "entertainment" -> Icons.Rounded.Movie
         "income" -> Icons.Rounded.ArrowDownward
         else -> Icons.Rounded.Category
-    }
-}
-
-fun paymentMethodIcon(method: PaymentMethod): ImageVector {
-    return when (method) {
-        PaymentMethod.CASH -> Icons.Rounded.Payments
-        PaymentMethod.MPESA -> Icons.Rounded.PhoneAndroid
-        PaymentMethod.BANK -> Icons.Rounded.AccountBalance
     }
 }
 
@@ -158,77 +138,6 @@ fun SectionHeader(
 }
 
 @Composable
-fun TransactionRowItem(
-    transaction: TransactionEntity,
-    currencySymbol: String,
-    categoryColor: Color,
-    categoryIconKey: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isExpense = transaction.type == TransactionType.EXPENSE
-    val badgeColor = if (isExpense) categoryColor else EmeraldPrimary
-    val badgeIcon = if (isExpense) categoryIconKey else "income"
-    val amountColor = if (isExpense) ExpenseRed else MaterialTheme.colorScheme.primary
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CategoryBadge(iconKey = badgeIcon, color = badgeColor, size = 42.dp, iconSize = 20.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = transaction.description.ifBlank { transaction.categoryName },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = transaction.categoryName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                Text(
-                    text = "•",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = transaction.paymentMethod.displayName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "• ${DateUtils.formatDateTime(transaction.timestamp)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = (if (isExpense) "- " else "+ ") + CurrencyFormatter.format(transaction.amount, currencySymbol),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = amountColor
-        )
-    }
-}
-
-@Composable
 fun EmptyStateCard(
     icon: ImageVector,
     title: String,
@@ -288,4 +197,3 @@ fun EmptyStateCard(
         }
     }
 }
-
