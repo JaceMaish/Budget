@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -146,6 +147,12 @@ fun BudgetScreen() {
     val monthlyExpenses = monthlyTransactions
         .filter { it.isExpense }
         .sumOf { it.amount }
+
+    val categoryExpenses = categories.associateWith { cat ->
+        monthlyTransactions
+            .filter { it.isExpense && it.category == cat }
+            .sumOf { it.amount }
+    }.filter { it.value > 0 }
 
     val today = SimpleDateFormat(
         "yyyy-MM-dd",
@@ -333,6 +340,76 @@ fun BudgetScreen() {
                     color = Red,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (categoryExpenses.isNotEmpty()) {
+                Spacer(Modifier.height(22.dp))
+
+                Text(
+                    "Spending by Category",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkText
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardDark)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        categoryExpenses.forEach { (cat, amount) ->
+                            val percentage = if (monthlyExpenses > 0) (amount / monthlyExpenses).toFloat().coerceIn(0f, 1f) else 0f
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CategoryBadge(
+                                            iconKey = categoryToIconKey(cat),
+                                            color = Green,
+                                            size = 32.dp,
+                                            iconSize = 16.dp
+                                        )
+                                        Text(
+                                            cat,
+                                            fontWeight = FontWeight.Medium,
+                                            color = DarkText,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                    Text(
+                                        formatKsh(amount),
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkText,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    progress = { percentage },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = Green,
+                                    trackColor = LightGreen
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(22.dp))
