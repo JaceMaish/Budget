@@ -570,6 +570,7 @@ fun TransactionsScreen(
     onDeleteTransaction: (Transaction) -> Unit
 ) {
     var filterCategory by remember { mutableStateOf("All") }
+    var searchQuery by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -581,6 +582,23 @@ fun TransactionsScreen(
         Spacer(Modifier.height(4.dp))
         Text("View and manage your recorded history.", color = SubtextGray, fontSize = 14.sp)
         Spacer(Modifier.height(20.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("Search transactions...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = SubtextGray) },
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
+                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+            ),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(16.dp))
 
         Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DarkText)
         Spacer(Modifier.height(8.dp))
@@ -603,10 +621,10 @@ fun TransactionsScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        val displayedTransactions = if (filterCategory == "All") {
-            transactions
-        } else {
-            transactions.filter { filterCategory.equals(it.category, ignoreCase = true) }
+        val displayedTransactions = transactions.filter { tx ->
+            val matchesCategory = filterCategory == "All" || filterCategory.equals(tx.category, ignoreCase = true)
+            val matchesQuery = searchQuery.isBlank() || tx.note.contains(searchQuery, ignoreCase = true) || tx.category.contains(searchQuery, ignoreCase = true)
+            matchesCategory && matchesQuery
         }
 
         if (displayedTransactions.isEmpty()) {
