@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.sp
 fun LoginScreen(
     isSettingUp: Boolean,
     onSuccess: (String) -> Unit,
-    onReset: (() -> Unit)? = null
+    onReset: (() -> Unit)? = null,
+    onBiometric: (() -> Unit)? = null
 ) {
     var passcodeText by remember { mutableStateOf("") }
     var confirmPasscodeText by remember { mutableStateOf("") }
@@ -175,6 +176,24 @@ fun LoginScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
+            }
+
+            if (!isSettingUp && onBiometric != null) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onBiometric,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Green)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock, // or fingerprint/lock icon
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Unlock with Biometrics", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             if (!isSettingUp && onReset != null) {

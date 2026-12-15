@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -116,6 +119,38 @@ fun AppRoot() {
                 },
                 onReset = {
                     isSettingUp = true
+                },
+                onBiometric = {
+                    val activity = context as? FragmentActivity
+                    if (activity != null) {
+                        val executor = ContextCompat.getMainExecutor(activity)
+                        val biometricPrompt = BiometricPrompt(activity, executor,
+                            object : BiometricPrompt.AuthenticationCallback() {
+                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                    super.onAuthenticationSucceeded(result)
+                                    isAuthenticated = true
+                                    Toast.makeText(context, "Biometric login successful!", Toast.LENGTH_SHORT).show()
+                                }
+                                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                    super.onAuthenticationError(errorCode, errString)
+                                    Toast.makeText(context, "Authentication error: $errString", Toast.LENGTH_SHORT).show()
+                                }
+                                override fun onAuthenticationFailed() {
+                                    super.onAuthenticationFailed()
+                                    Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
+                                }
+                            })
+
+                        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                            .setTitle("Unlock MyUpkeep")
+                            .setSubtitle("Log in using your biometric credential")
+                            .setNegativeButtonText("Use Passcode")
+                            .build()
+
+                        biometricPrompt.authenticate(promptInfo)
+                    } else {
+                        Toast.makeText(context, "Biometrics not supported on this context", Toast.LENGTH_SHORT).show()
+                    }
                 }
             )
         }

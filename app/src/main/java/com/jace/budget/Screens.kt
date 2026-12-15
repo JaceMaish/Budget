@@ -41,6 +41,10 @@ fun MainAppScaffold(onLock: () -> Unit) {
     var monthlyBudgetGoal by remember { mutableDoubleStateOf(TransactionStorage.loadMonthlyBudget(context)) }
     var isDarkMode by remember { mutableStateOf(TransactionStorage.loadDarkMode(context)) }
 
+    LaunchedEffect(Unit) {
+        TransactionStorage.checkAndProcessRecurring(context)
+    }
+
     val currentBg = if (isDarkMode) BgDark else Color(0xFFF5F7F6)
     val currentCard = if (isDarkMode) CardDark else Color.White
     val currentText = if (isDarkMode) DarkText else Color(0xFF172B25)
@@ -103,6 +107,54 @@ fun MainAppScaffold(onLock: () -> Unit) {
                         indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                 )
+
+                NavigationBarItem(
+                    icon = { Icon(Icons.Rounded.BarChart, contentDescription = "Analytics") },
+                    label = { Text("Analytics") },
+                    selected = currentRoute == "analytics",
+                    onClick = {
+                        if (currentRoute != "analytics") {
+                            navController.navigate("analytics") {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Green,
+                        selectedTextColor = Green,
+                        unselectedIconColor = currentSubtext,
+                        unselectedTextColor = currentSubtext,
+                        indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
+                    )
+                )
+
+                NavigationBarItem(
+                    icon = { Icon(Icons.Rounded.Repeat, contentDescription = "Recurring") },
+                    label = { Text("Recurring") },
+                    selected = currentRoute == "recurring",
+                    onClick = {
+                        if (currentRoute != "recurring") {
+                            navController.navigate("recurring") {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Green,
+                        selectedTextColor = Green,
+                        unselectedIconColor = currentSubtext,
+                        unselectedTextColor = currentSubtext,
+                        indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
+                    )
+                )
             }
         }
     ) { innerPadding ->
@@ -146,6 +198,24 @@ fun MainAppScaffold(onLock: () -> Unit) {
                         transactions.remove(tx)
                         TransactionStorage.save(context, transactions)
                     },
+                    isDarkMode = isDarkMode,
+                    currentCard = currentCard,
+                    currentText = currentText,
+                    currentSubtext = currentSubtext
+                )
+            }
+            composable("analytics") {
+                AnalyticsScreen(
+                    transactions = transactions,
+                    monthlyBudgetGoal = monthlyBudgetGoal,
+                    isDarkMode = isDarkMode,
+                    currentCard = currentCard,
+                    currentText = currentText,
+                    currentSubtext = currentSubtext
+                )
+            }
+            composable("recurring") {
+                RecurringTransactionsScreen(
                     isDarkMode = isDarkMode,
                     currentCard = currentCard,
                     currentText = currentText,
