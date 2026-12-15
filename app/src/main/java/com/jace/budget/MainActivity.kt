@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
 import com.jace.budget.ui.components.CategoryBadge
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -596,12 +598,32 @@ fun BudgetScreen() {
                             }
                         }
 
-                        Text(
-                            text = (if (transaction.isExpense) "- " else "+ ") +
-                                    formatKsh(transaction.amount),
-                            color = if (transaction.isExpense) Red else Green,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = (if (transaction.isExpense) "- " else "+ ") +
+                                        formatKsh(transaction.amount),
+                                color = if (transaction.isExpense) Red else Green,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            IconButton(
+                                onClick = {
+                                    transactions.remove(transaction)
+                                    TransactionStorage.save(context, transactions)
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Delete transaction",
+                                    tint = Color.Gray,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
 
                     HorizontalDivider(color = Color(0xFFE8EDEA))
