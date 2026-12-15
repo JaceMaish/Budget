@@ -1,10 +1,10 @@
-
 package com.jace.budget
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +30,9 @@ private val Green = Color(0xFF176B55)
 private val LightGreen = Color(0xFFE4F3ED)
 private val DarkText = Color(0xFF172B25)
 private val Red = Color(0xFFC62828)
+private val categories = listOf(
+    "Food", "Transport", "Rent", "Airtime", "Personal", "Savings", "Other"
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,6 +101,7 @@ fun BudgetScreen() {
     }
 
     var inputError by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Food") }
 
     val balance = transactions.sumOf {
         if (it.isExpense) -it.amount else it.amount
@@ -149,7 +153,8 @@ fun BudgetScreen() {
             Transaction(
                 amount = amount,
                 isExpense = isExpense,
-                note = noteText.trim()
+                note = noteText.trim(),
+                category = selectedCategory
             )
         )
 
@@ -392,6 +397,25 @@ fun BudgetScreen() {
                 label = { Text("Description") },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            // CATEGORY PICKER
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { category ->
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text(category) }
+                    )
+                }
+            }
 
             if (inputError) {
                 Text(
