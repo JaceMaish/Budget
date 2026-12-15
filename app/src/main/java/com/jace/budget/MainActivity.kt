@@ -46,7 +46,7 @@ val SubtextGray = Color(0xFFA0AEA8)
 val Red = Color(0xFFE63946)
 val BgDark = Color(0xFF0F1412)
 val CardDark = Color(0xFF18221D)
-private val categories = listOf(
+val categories = listOf(
     "Food", "Transport", "Rent", "Airtime", "Personal", "Savings", "Other"
 )
 
@@ -90,7 +90,7 @@ fun AppRoot() {
         color = BgDark
     ) {
         if (isAuthenticated) {
-            BudgetScreen(onLock = {
+            MainAppScaffold(onLock = {
                 if (!savedPasscode.isNullOrBlank()) {
                     isAuthenticated = false
                 }
@@ -188,6 +188,12 @@ fun BudgetScreen(onLock: () -> Unit) {
             TransactionStorage.loadBudget(context)
         )
     }
+    var monthlyBudgetGoal by remember {
+        mutableDoubleStateOf(
+            TransactionStorage.loadMonthlyBudget(context)
+        )
+    }
+    var monthlyBudgetText by remember { mutableStateOf("") }
 
     var inputError by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Food") }
@@ -208,6 +214,12 @@ fun BudgetScreen(onLock: () -> Unit) {
     val monthlyExpenses = monthlyTransactions
         .filter { it.isExpense }
         .sumOf { it.amount }
+
+    val monthlyProgress = if (monthlyBudgetGoal > 0) {
+        (monthlyExpenses / monthlyBudgetGoal).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 
     val categoryExpenses = categories.associateWith { cat ->
         monthlyTransactions
@@ -603,6 +615,111 @@ fun BudgetScreen(onLock: () -> Unit) {
                             Text(
                                 "You have exceeded your daily limit.",
                                 color = Red
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            // MONTHLY BUDGET GOAL
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = CardDark
+                ),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(18.dp)
+                ) {
+
+                    Text(
+                        "Monthly Budget Goal",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = DarkText
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = monthlyBudgetText,
+                        onValueChange = {
+                            monthlyBudgetText = it
+                        },
+                        label = { Text("Enter monthly goal") },
+                        textStyle = LocalTextStyle.current.copy(color = Color.White),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Green,
+                            unfocusedBorderColor = SubtextGray,
+                            focusedLabelColor = Green,
+                            unfocusedLabelColor = SubtextGray,
+                            cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Button(
+                        onClick = {
+                            val value = monthlyBudgetText.toDoubleOrNull()
+
+                            if (value != null && value > 0) {
+                                monthlyBudgetGoal = value
+                                TransactionStorage.saveMonthlyBudget(
+                                    context,
+                                    monthlyBudgetGoal
+                                )
+                                monthlyBudgetText = ""
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Save Monthly Goal")
+                    }
+
+                    if (monthlyBudgetGoal > 0) {
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Text(
+                            "Monthly spent: ${formatKsh(monthlyExpenses)} / ${formatKsh(monthlyBudgetGoal)}",
+                            color = DarkText,
+                            fontSize = 14.sp
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        LinearProgressIndicator(
+                            progress = { monthlyProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = if (monthlyExpenses > monthlyBudgetGoal) Red else Green,
+                            trackColor = LightGreen
+                        )
+
+                        if (monthlyExpenses > monthlyBudgetGoal) {
+                            Spacer(Modifier.height(8.dp))
+
+                            Text(
+                                "You have exceeded your monthly budget goal.",
+                                color = Red,
+                                fontSize = 13.sp
                             )
                         }
                     }

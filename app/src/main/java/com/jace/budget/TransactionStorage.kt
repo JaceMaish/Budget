@@ -57,4 +57,13 @@ object TransactionStorage {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("app_passcode", null)
     }
+
+    fun saveMonthlyBudget(context: Context, value: Double) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("monthly_budget", value.toString()).apply()
+    }
+
+    fun loadMonthlyBudget(context: Context): Double =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("monthly_budget", null)?.toDoubleOrNull() ?: 0.0
 }

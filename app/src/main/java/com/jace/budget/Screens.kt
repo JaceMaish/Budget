@@ -1,0 +1,685 @@
+package com.jace.budget
+
+import android.content.Intent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.compose.*
+import com.jace.budget.ui.components.CategoryBadge
+import com.jace.budget.ui.components.EmptyStateCard
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun MainAppScaffold(onLock: () -> Unit) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val transactions = remember {
+        mutableStateListOf<Transaction>().apply {
+            addAll(TransactionStorage.load(context))
+        }
+    }
+    var dailyBudget by remember { mutableDoubleStateOf(TransactionStorage.loadBudget(context)) }
+    var monthlyBudgetGoal by remember { mutableDoubleStateOf(TransactionStorage.loadMonthlyBudget(context)) }
+
+    Scaffold(
+        containerColor = BgDark,
+        bottomBar = {
+            NavigationBar(
+                containerColor = CardDark,
+                contentColor = Green
+            ) {
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+
+                NavigationBarItem(
+                    icon = { Icon(Icons.Rounded.Dashboard, contentDescription = "Dashboard") },
+                    label = { Text("Dashboard") },
+                    selected = currentRoute == "dashboard",
+                    onClick = {
+                        if (currentRoute != "dashboard") {
+                            navController.navigate("dashboard") {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Green,
+                        selectedTextColor = Green,
+                        unselectedIconColor = SubtextGray,
+                        unselectedTextColor = SubtextGray,
+                        indicatorColor = LightGreen
+                    )
+                )
+
+                NavigationBarItem(
+                    icon = { Icon(Icons.Rounded.Receipt, contentDescription = "Transactions") },
+                    label = { Text("Transactions") },
+                    selected = currentRoute == "transactions",
+                    onClick = {
+                        if (currentRoute != "transactions") {
+                            navController.navigate("transactions") {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Green,
+                        selectedTextColor = Green,
+                        unselectedIconColor = SubtextGray,
+                        unselectedTextColor = SubtextGray,
+                        indicatorColor = LightGreen
+                    )
+                )
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = "dashboard",
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable("dashboard") {
+                DashboardScreen(
+                    transactions = transactions,
+                    dailyBudget = dailyBudget,
+                    onUpdateDailyBudget = { newBudget ->
+                        dailyBudget = newBudget
+                        TransactionStorage.saveBudget(context, newBudget)
+                    },
+                    monthlyBudgetGoal = monthlyBudgetGoal,
+                    onUpdateMonthlyBudget = { newGoal ->
+                        monthlyBudgetGoal = newGoal
+                        TransactionStorage.saveMonthlyBudget(context, newGoal)
+                    },
+                    onAddTransaction = { newTx ->
+                        transactions.add(0, newTx)
+                        TransactionStorage.save(context, transactions)
+                    },
+                    onLock = onLock
+                )
+            }
+            composable("transactions") {
+                TransactionsScreen(
+                    transactions = transactions,
+                    onDeleteTransaction = { tx ->
+                        transactions.remove(tx)
+                        TransactionStorage.save(context, transactions)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DashboardScreen(
+    transactions: List<Transaction>,
+    dailyBudget: Double,
+    onUpdateDailyBudget: (Double) -> Unit,
+    monthlyBudgetGoal: Double,
+    onUpdateMonthlyBudget: (Double) -> Unit,
+    onAddTransaction: (Transaction) -> Unit,
+    onLock: () -> Unit
+) {
+    val context = LocalContext.current
+    var amountText by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf("") }
+    var budgetText by remember { mutableStateOf("") }
+    var monthlyBudgetText by remember { mutableStateOf("") }
+    var inputError by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Food") }
+
+    val balance = transactions.sumOf {
+        if (it.isExpense) -it.amount else it.amount
+    }
+
+    val monthlyTransactions = transactions.filter {
+        isCurrentMonth(it.date)
+    }
+
+    val monthlyIncome = monthlyTransactions
+        .filter { !it.isExpense }
+        .sumOf { it.amount }
+
+    val monthlyExpenses = monthlyTransactions
+        .filter { it.isExpense }
+        .sumOf { it.amount }
+
+    val monthlyProgress = if (monthlyBudgetGoal > 0) {
+        (monthlyExpenses / monthlyBudgetGoal).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    val categoryExpenses = categories.associateWith { cat ->
+        monthlyTransactions
+            .filter { it.isExpense && it.category == cat }
+            .sumOf { it.amount }
+    }.filter { it.value > 0 }
+
+    val today = SimpleDateFormat(
+        "yyyy-MM-dd",
+        Locale.getDefault()
+    ).format(Date())
+
+    val spentToday = transactions
+        .filter {
+            it.isExpense &&
+                    SimpleDateFormat(
+                        "yyyy-MM-dd",
+                        Locale.getDefault()
+                    ).format(Date(it.date)) == today
+        }
+        .sumOf { it.amount }
+
+    val progress = if (dailyBudget > 0) {
+        (spentToday / dailyBudget).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    fun addTransaction(isExpense: Boolean) {
+        val amount = amountText.toDoubleOrNull()
+
+        if (amount == null || amount <= 0) {
+            inputError = true
+            return
+        }
+
+        onAddTransaction(
+            Transaction(
+                amount = amount,
+                isExpense = isExpense,
+                note = noteText.trim(),
+                category = selectedCategory
+            )
+        )
+
+        amountText = ""
+        noteText = ""
+        inputError = false
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        // HEADER
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "MyUpkeep",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Green
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Take control of your money.",
+                    color = SubtextGray,
+                    fontSize = 14.sp
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardDark,
+                    modifier = Modifier.size(42.dp),
+                    onClick = {
+                        val csv = exportTransactionsCsv(transactions)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "MyUpkeep Transactions Backup")
+                            putExtra(Intent.EXTRA_TEXT, csv)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Export Transactions CSV"))
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Export data",
+                            tint = Green,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardDark,
+                    modifier = Modifier.size(42.dp),
+                    onClick = onLock
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Lock app",
+                            tint = Green,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LightGreen,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = Green,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // BALANCE CARD
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Green),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(modifier = Modifier.padding(22.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Available Balance", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                    Surface(shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.2f)) {
+                        Text("KES", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(formatKsh(balance), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(16.dp))
+                Text("Your current recorded balance", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // MONTHLY OVERVIEW
+        Text("Monthly Overview", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SummaryCard(title = "Income", amount = monthlyIncome, color = Green, modifier = Modifier.weight(1f))
+            SummaryCard(title = "Expenses", amount = monthlyExpenses, color = Red, modifier = Modifier.weight(1f))
+        }
+
+        if (categoryExpenses.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            Text("Spending by Category", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+            Spacer(Modifier.height(12.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = CardDark)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    categoryExpenses.forEach { (cat, amount) ->
+                        val percentage = if (monthlyExpenses > 0) (amount / monthlyExpenses).toFloat().coerceIn(0f, 1f) else 0f
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CategoryBadge(iconKey = categoryToIconKey(cat), color = Green, size = 32.dp, iconSize = 16.dp)
+                                    Text(cat, fontWeight = FontWeight.Medium, color = DarkText, fontSize = 14.sp)
+                                }
+                                Text(formatKsh(amount), fontWeight = FontWeight.Bold, color = DarkText, fontSize = 14.sp)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { percentage },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                color = Green,
+                                trackColor = LightGreen
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // DAILY BUDGET
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = CardDark),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("Daily Spending Limit", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = DarkText)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = budgetText,
+                    onValueChange = { budgetText = it },
+                    label = { Text("Enter daily limit") },
+                    textStyle = LocalTextStyle.current.copy(color = Color.White),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
+                        focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val value = budgetText.toDoubleOrNull()
+                        if (value != null && value > 0) {
+                            onUpdateDailyBudget(value)
+                            budgetText = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Green),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save Daily Limit")
+                }
+
+                if (dailyBudget > 0) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Today's spending: ${formatKsh(spentToday)} / ${formatKsh(dailyBudget)}", color = DarkText, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (spentToday > dailyBudget) Red else Green,
+                        trackColor = LightGreen
+                    )
+                    if (spentToday > dailyBudget) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("You have exceeded your daily limit.", color = Red, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // MONTHLY BUDGET GOAL
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = CardDark),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("Monthly Budget Goal", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = DarkText)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = monthlyBudgetText,
+                    onValueChange = { monthlyBudgetText = it },
+                    label = { Text("Enter monthly goal") },
+                    textStyle = LocalTextStyle.current.copy(color = Color.White),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
+                        focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val value = monthlyBudgetText.toDoubleOrNull()
+                        if (value != null && value > 0) {
+                            onUpdateMonthlyBudget(value)
+                            monthlyBudgetText = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Green),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save Monthly Goal")
+                }
+
+                if (monthlyBudgetGoal > 0) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Monthly spent: ${formatKsh(monthlyExpenses)} / ${formatKsh(monthlyBudgetGoal)}", color = DarkText, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { monthlyProgress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = if (monthlyExpenses > monthlyBudgetGoal) Red else Green,
+                        trackColor = LightGreen
+                    )
+                    if (monthlyExpenses > monthlyBudgetGoal) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("You have exceeded your monthly budget goal.", color = Red, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // ADD TRANSACTION
+        Text("Add Transaction", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = it; inputError = false },
+            label = { Text("Amount (KSh)") },
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
+                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = { Text("Description") },
+            textStyle = LocalTextStyle.current.copy(color = Color.White),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedBorderColor = Green, unfocusedBorderColor = SubtextGray,
+                focusedLabelColor = Green, unfocusedLabelColor = SubtextGray, cursorColor = Green
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DarkText)
+        Spacer(Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            items(categories) { cat ->
+                FilterChip(
+                    selected = cat == selectedCategory,
+                    onClick = { selectedCategory = cat },
+                    label = { Text(cat) }
+                )
+            }
+        }
+        if (inputError) {
+            Spacer(Modifier.height(8.dp))
+            Text("Please enter a valid amount greater than zero.", color = Red, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { addTransaction(false) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                Text("Income")
+            }
+            Button(onClick = { addTransaction(true) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
+                Text("Expense")
+            }
+        }
+
+        Spacer(Modifier.height(30.dp))
+    }
+}
+
+@Composable
+fun TransactionsScreen(
+    transactions: List<Transaction>,
+    onDeleteTransaction: (Transaction) -> Unit
+) {
+    var filterCategory by remember { mutableStateOf("All") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        Text("All Transactions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DarkText)
+        Spacer(Modifier.height(4.dp))
+        Text("View and manage your recorded history.", color = SubtextGray, fontSize = 14.sp)
+        Spacer(Modifier.height(20.dp))
+
+        Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DarkText)
+        Spacer(Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            item {
+                FilterChip(
+                    selected = filterCategory == "All",
+                    onClick = { filterCategory = "All" },
+                    label = { Text("All") }
+                )
+            }
+            items(categories) { cat ->
+                FilterChip(
+                    selected = filterCategory == cat,
+                    onClick = { filterCategory = cat },
+                    label = { Text(cat) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        val displayedTransactions = if (filterCategory == "All") {
+            transactions
+        } else {
+            transactions.filter { filterCategory.equals(it.category, ignoreCase = true) }
+        }
+
+        if (displayedTransactions.isEmpty()) {
+            Spacer(Modifier.height(40.dp))
+            EmptyStateCard(
+                icon = Icons.Rounded.Receipt,
+                title = "No transactions found",
+                subtitle = "Add transactions from the Dashboard or select a different category."
+            )
+        } else {
+            displayedTransactions.forEach { transaction ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardDark),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            CategoryBadge(
+                                iconKey = categoryToIconKey(transaction.category),
+                                color = if (transaction.isExpense) Red else Green,
+                                size = 42.dp,
+                                iconSize = 20.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    transaction.note.ifBlank { if (transaction.isExpense) "Expense" else "Income" },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    color = DarkText
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(transaction.category, color = Green, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text("•", color = Color.Gray, fontSize = 11.sp)
+                                    Text(timeOf(transaction.date), color = Color.Gray, fontSize = 12.sp)
+                                }
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = (if (transaction.isExpense) "- " else "+ ") + formatKsh(transaction.amount),
+                                color = if (transaction.isExpense) Red else Green,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                            IconButton(
+                                onClick = { onDeleteTransaction(transaction) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Delete transaction",
+                                    tint = Color.Gray.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(30.dp))
+    }
+}
