@@ -47,4 +47,14 @@ object TransactionStorage {
     fun loadBudget(context: Context): Double =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("daily_budget", null)?.toDoubleOrNull() ?: 0.0
+
+    fun savePasscode(context: Context, passcode: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("app_passcode", passcode).apply()
+    }
+
+    fun loadPasscode(context: Context): String? {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("app_passcode", null)
+    }
 }

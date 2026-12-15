@@ -2,6 +2,7 @@
 package com.jace.budget
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -29,19 +30,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.Lock
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.Calendar
 
-private val Green = Color(0xFF2EC4B6)
-private val LightGreen = Color(0xFF1B3B36)
-private val DarkText = Color(0xFFF1F5F3)
-private val SubtextGray = Color(0xFFA0AEA8)
-private val Red = Color(0xFFE63946)
-private val BgDark = Color(0xFF0F1412)
-private val CardDark = Color(0xFF18221D)
+val Green = Color(0xFF2EC4B6)
+val LightGreen = Color(0xFF1B3B36)
+val DarkText = Color(0xFFF1F5F3)
+val SubtextGray = Color(0xFFA0AEA8)
+val Red = Color(0xFFE63946)
+val BgDark = Color(0xFF0F1412)
+val CardDark = Color(0xFF18221D)
 private val categories = listOf(
     "Food", "Transport", "Rent", "Airtime", "Personal", "Savings", "Other"
 )
@@ -68,8 +70,52 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                BudgetScreen()
+                AppRoot()
             }
+        }
+    }
+}
+
+@Composable
+fun AppRoot() {
+    val context = LocalContext.current
+    var savedPasscode by remember { mutableStateOf(TransactionStorage.loadPasscode(context)) }
+    var isSettingUp by remember { mutableStateOf(savedPasscode.isNullOrBlank()) }
+    var isAuthenticated by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = BgDark
+    ) {
+        if (isAuthenticated) {
+            BudgetScreen(onLock = {
+                if (!savedPasscode.isNullOrBlank()) {
+                    isAuthenticated = false
+                }
+            })
+        } else {
+            LoginScreen(
+                isSettingUp = isSettingUp,
+                onSuccess = { enteredPasscode ->
+                    if (isSettingUp) {
+                        TransactionStorage.savePasscode(context, enteredPasscode)
+                        savedPasscode = enteredPasscode
+                        isSettingUp = false
+                        isAuthenticated = true
+                        Toast.makeText(context, "Passcode saved successfully!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        if (enteredPasscode == savedPasscode) {
+                            isAuthenticated = true
+                            Toast.makeText(context, "Successfully logged in!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Wrong password", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onReset = {
+                    isSettingUp = true
+                }
+            )
         }
     }
 }
@@ -109,7 +155,7 @@ fun isCurrentMonth(time: Long): Boolean {
 }
 
 @Composable
-fun BudgetScreen() {
+fun BudgetScreen(onLock: () -> Unit) {
 
     val context = LocalContext.current
 
@@ -229,27 +275,44 @@ fun BudgetScreen() {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Take control of your money.",
-                        color = Color.Gray,
+                        color = SubtextGray,
                         fontSize = 14.sp
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = LightGreen,
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = Green,
-                            modifier = Modifier.size(22.dp)
-                        )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CardDark,
+                        modifier = Modifier.size(42.dp),
+                        onClick = onLock
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Lock app",
+                                tint = Green,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = LightGreen,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = Green,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
-
             Spacer(Modifier.height(22.dp))
 
             // BALANCE CARD
