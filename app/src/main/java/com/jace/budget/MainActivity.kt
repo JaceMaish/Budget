@@ -23,18 +23,24 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
 import com.jace.budget.ui.components.CategoryBadge
+import com.jace.budget.ui.components.EmptyStateCard
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Receipt
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.Calendar
 
-private val Green = Color(0xFF176B55)
-private val LightGreen = Color(0xFFE4F3ED)
-private val DarkText = Color(0xFF172B25)
-private val Red = Color(0xFFC62828)
+private val Green = Color(0xFF2EC4B6)
+private val LightGreen = Color(0xFF1B3B36)
+private val DarkText = Color(0xFFF1F5F3)
+private val SubtextGray = Color(0xFFA0AEA8)
+private val Red = Color(0xFFE63946)
+private val BgDark = Color(0xFF0F1412)
+private val CardDark = Color(0xFF18221D)
 private val categories = listOf(
     "Food", "Transport", "Rent", "Airtime", "Personal", "Savings", "Other"
 )
@@ -189,7 +195,7 @@ fun BudgetScreen() {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFFF5F7F6)
+        color = BgDark
     ) {
 
         Column(
@@ -201,21 +207,41 @@ fun BudgetScreen() {
         ) {
 
             // HEADER
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "MyUpkeep",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Green
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Take control of your money.",
+                        color = Color.Gray,
+                        fontSize = 14.sp
+                    )
+                }
 
-            Text(
-                text = "MyUpkeep",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Green
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = "Take control of your money.",
-                color = Color.Gray,
-                fontSize = 14.sp
-            )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LightGreen,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = Green,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(22.dp))
 
@@ -226,23 +252,42 @@ fun BudgetScreen() {
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = Green
-                )
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
 
                 Column(
                     modifier = Modifier.padding(22.dp)
                 ) {
-
-                    Text(
-                        "Available Balance",
-                        color = Color.White.copy(alpha = 0.8f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Available Balance",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 14.sp
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White.copy(alpha = 0.2f)
+                        ) {
+                            Text(
+                                "KES",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
 
                     Spacer(Modifier.height(8.dp))
 
                     Text(
                         formatKsh(balance),
-                        fontSize = 30.sp,
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -297,7 +342,7 @@ fun BudgetScreen() {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = Color.White
+                    containerColor = CardDark
                 ),
                 shape = RoundedCornerShape(18.dp)
             ) {
@@ -309,7 +354,8 @@ fun BudgetScreen() {
                     Text(
                         "Daily Spending Limit",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
+                        fontSize = 17.sp,
+                        color = DarkText
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -391,7 +437,8 @@ fun BudgetScreen() {
             Text(
                 "Add Transaction",
                 fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = DarkText
             )
 
             Spacer(Modifier.height(12.dp))
@@ -488,7 +535,8 @@ fun BudgetScreen() {
             Text(
                 "Recent Transactions",
                 fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = DarkText
             )
 
             Spacer(Modifier.height(12.dp))
@@ -532,101 +580,112 @@ fun BudgetScreen() {
 
             if (displayedTransactions.isEmpty()) {
 
-                Text(
-                    "No transactions found for this category.",
-                    color = Color.Gray
+                EmptyStateCard(
+                    icon = Icons.Rounded.Receipt,
+                    title = "No transactions found",
+                    subtitle = "Add your first transaction or select a different category filter."
                 )
 
             } else {
 
-                displayedTransactions.take(10).forEach { transaction ->
+                displayedTransactions.take(15).forEach { transaction ->
 
-                    Row(
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = CardDark),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
-
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            CategoryBadge(
-                                iconKey = categoryToIconKey(transaction.category),
-                                color = if (transaction.isExpense) Red else Green,
-                                size = 38.dp,
-                                iconSize = 18.dp
-                            )
 
-                            Column(
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-
-                                Text(
-                                    transaction.note.ifBlank {
-                                        if (transaction.isExpense) {
-                                            "Expense"
-                                        } else {
-                                            "Income"
-                                        }
-                                    },
-                                    fontWeight = FontWeight.SemiBold
+                                CategoryBadge(
+                                    iconKey = categoryToIconKey(transaction.category),
+                                    color = if (transaction.isExpense) Red else Green,
+                                    size = 42.dp,
+                                    iconSize = 20.dp
                                 )
 
-                                Spacer(Modifier.height(2.dp))
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier.weight(1f)
                                 ) {
+
                                     Text(
-                                        transaction.category,
-                                        color = Green,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
+                                        transaction.note.ifBlank {
+                                            if (transaction.isExpense) {
+                                                "Expense"
+                                            } else {
+                                                "Income"
+                                            }
+                                        },
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        color = DarkText
                                     )
-                                    Text("•", color = Color.Gray, fontSize = 11.sp)
-                                    Text(
-                                        timeOf(transaction.date),
-                                        color = Color.Gray,
-                                        fontSize = 12.sp
+
+                                    Spacer(Modifier.height(3.dp))
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            transaction.category,
+                                            color = Green,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text("•", color = Color.Gray, fontSize = 11.sp)
+                                        Text(
+                                            timeOf(transaction.date),
+                                            color = Color.Gray,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = (if (transaction.isExpense) "- " else "+ ") +
+                                            formatKsh(transaction.amount),
+                                    color = if (transaction.isExpense) Red else Green,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+
+                                IconButton(
+                                    onClick = {
+                                        transactions.remove(transaction)
+                                        TransactionStorage.save(context, transactions)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Delete,
+                                        contentDescription = "Delete transaction",
+                                        tint = Color.Gray.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = (if (transaction.isExpense) "- " else "+ ") +
-                                        formatKsh(transaction.amount),
-                                color = if (transaction.isExpense) Red else Green,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            IconButton(
-                                onClick = {
-                                    transactions.remove(transaction)
-                                    TransactionStorage.save(context, transactions)
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Delete,
-                                    contentDescription = "Delete transaction",
-                                    tint = Color.Gray,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
                     }
-
-                    HorizontalDivider(color = Color(0xFFE8EDEA))
                 }
             }
 
@@ -646,7 +705,7 @@ fun SummaryCard(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = CardDark
         ),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -657,7 +716,7 @@ fun SummaryCard(
 
             Text(
                 title,
-                color = Color.Gray,
+                color = SubtextGray,
                 fontSize = 13.sp
             )
 
