@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -69,7 +70,7 @@ fun categoryToIconKey(category: String): String {
     }
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -121,33 +122,51 @@ fun AppRoot() {
                     isSettingUp = true
                 },
                 onBiometric = {
-                    val activity = context as? FragmentActivity
+                    val activity = context.findActivity()
                     if (activity != null) {
-                        val executor = ContextCompat.getMainExecutor(activity)
-                        val biometricPrompt = BiometricPrompt(activity, executor,
-                            object : BiometricPrompt.AuthenticationCallback() {
-                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                                    super.onAuthenticationSucceeded(result)
-                                    isAuthenticated = true
-                                    Toast.makeText(context, "Biometric login successful!", Toast.LENGTH_SHORT).show()
-                                }
-                                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                                    super.onAuthenticationError(errorCode, errString)
-                                    Toast.makeText(context, "Authentication error: $errString", Toast.LENGTH_SHORT).show()
-                                }
-                                override fun onAuthenticationFailed() {
-                                    super.onAuthenticationFailed()
-                                    Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
-                                }
-                            })
+                        val biometricManager = BiometricManager.from(activity)
+                        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        when (biometricManager.canAuthenticate(authenticators)) {
+                            BiometricManager.BIOMETRIC_SUCCESS -> {
+                                val executor = ContextCompat.getMainExecutor(activity)
+                                val biometricPrompt = BiometricPrompt(activity, executor,
+                                    object : BiometricPrompt.AuthenticationCallback() {
+                                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                            super.onAuthenticationSucceeded(result)
+                                            isAuthenticated = true
+                                            Toast.makeText(context, "Biometric login successful!", Toast.LENGTH_SHORT).show()
+                                        }
+                                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                            super.onAuthenticationError(errorCode, errString)
+                                            Toast.makeText(context, "Authentication error: $errString", Toast.LENGTH_SHORT).show()
+                                        }
+                                        override fun onAuthenticationFailed() {
+                                            super.onAuthenticationFailed()
+                                            Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
+                                        }
+                                    })
 
-                        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                            .setTitle("Unlock MyUpkeep")
-                            .setSubtitle("Log in using your biometric credential")
-                            .setNegativeButtonText("Use Passcode")
-                            .build()
+                                val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                                    .setTitle("Unlock MyUpkeep")
+                                    .setSubtitle("Log in using your biometric credential")
+                                    .setNegativeButtonText("Use Passcode")
+                                    .build()
 
-                        biometricPrompt.authenticate(promptInfo)
+                                biometricPrompt.authenticate(promptInfo)
+                            }
+                            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
+                                Toast.makeText(context, "Device does not support biometric authentication", Toast.LENGTH_SHORT).show()
+                            }
+                            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
+                                Toast.makeText(context, "Biometric hardware is currently unavailable", Toast.LENGTH_SHORT).show()
+                            }
+                            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                                Toast.makeText(context, "No biometrics enrolled. Please set up fingerprint/face unlock in device settings.", Toast.LENGTH_LONG).show()
+                            }
+                            else -> {
+                                Toast.makeText(context, "Biometric authentication unavailable", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     } else {
                         Toast.makeText(context, "Biometrics not supported on this context", Toast.LENGTH_SHORT).show()
                     }
@@ -155,6 +174,15 @@ fun AppRoot() {
             )
         }
     }
+}
+
+fun android.content.Context.findActivity(): FragmentActivity? {
+    var ctx = this
+    while (ctx is android.content.ContextWrapper) {
+        if (ctx is FragmentActivity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
 
 data class Transaction(
