@@ -248,6 +248,7 @@ fun DashboardScreen(
     var monthlyBudgetText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Food") }
+    var selectedEmoji by remember { mutableStateOf("💰") }
 
     val balance = transactions.sumOf {
         if (it.isExpense) -it.amount else it.amount
@@ -311,7 +312,8 @@ fun DashboardScreen(
                 amount = amount,
                 isExpense = isExpense,
                 note = noteText.trim(),
-                category = selectedCategory
+                category = selectedCategory,
+                emoji = selectedEmoji
             )
         )
 
@@ -646,6 +648,19 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
+        Text("Tag Emoji", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
+        Spacer(Modifier.height(8.dp))
+        val transactionEmojis = listOf("💰", "🍕", "🚗", "🏠", "📱", "🛍️", "💡", "🎉", "☕", "🩺", "✈️", "🍔")
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            items(transactionEmojis) { emoji ->
+                FilterChip(
+                    selected = emoji == selectedEmoji,
+                    onClick = { selectedEmoji = emoji },
+                    label = { Text(emoji, fontSize = 16.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         Text("Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -795,7 +810,7 @@ fun TransactionsScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    transaction.note.ifBlank { if (transaction.isExpense) "Expense" else "Income" },
+                                    "${transaction.emoji} ${transaction.note.ifBlank { if (transaction.isExpense) "Expense" else "Income" }}",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp,
                                     color = currentText

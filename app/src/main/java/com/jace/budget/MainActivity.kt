@@ -190,7 +190,8 @@ data class Transaction(
     val isExpense: Boolean,
     val note: String,
     val date: Long = System.currentTimeMillis(),
-    val category: String = "Other"
+    val category: String = "Other",
+    val emoji: String = "💰"
 )
 
 fun formatKsh(amount: Double): String {

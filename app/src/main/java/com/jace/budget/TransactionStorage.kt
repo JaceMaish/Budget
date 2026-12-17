@@ -29,6 +29,7 @@ object TransactionStorage {
                 put("note", it.note)
                 put("date", it.date)
                 put("category", it.category)
+                put("emoji", it.emoji)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -42,11 +43,12 @@ object TransactionStorage {
         return List(array.length()) { i ->
             val o = array.getJSONObject(i)
             Transaction(
-                o.getDouble("amount"),
-                o.getBoolean("isExpense"),
-                o.getString("note"),
-                o.getLong("date"),
-                category = o.optString("category", "Other")
+                amount = o.getDouble("amount"),
+                isExpense = o.getBoolean("isExpense"),
+                note = o.getString("note"),
+                date = o.getLong("date"),
+                category = o.optString("category", "Other"),
+                emoji = o.optString("emoji", "💰")
             )
         }
     }
@@ -101,13 +103,13 @@ object TransactionStorage {
             calendar.add(Calendar.DAY_OF_YEAR, intervalDays)
 
             if (currentTime >= calendar.timeInMillis) {
-                // Due! Create transaction
                 transactions.add(0, Transaction(
                     amount = rec.amount,
                     isExpense = rec.isExpense,
                     note = "[Recurring] ${rec.note}",
                     date = currentTime,
-                    category = rec.category
+                    category = rec.category,
+                    emoji = "🔄"
                 ))
                 updated = true
                 rec.copy(lastProcessedDate = currentTime)
@@ -180,6 +182,7 @@ object TransactionStorage {
                 put("note", it.note)
                 put("date", it.date)
                 put("category", it.category)
+                put("emoji", it.emoji)
             })
         }
         return array.toString()
@@ -197,7 +200,8 @@ object TransactionStorage {
                         isExpense = o.getBoolean("isExpense"),
                         note = o.getString("note"),
                         date = o.getLong("date"),
-                        category = o.optString("category", "Other")
+                        category = o.optString("category", "Other"),
+                        emoji = o.optString("emoji", "💰")
                     )
                 )
             }
