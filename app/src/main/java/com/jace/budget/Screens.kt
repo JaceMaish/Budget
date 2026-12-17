@@ -685,6 +685,7 @@ fun TransactionsScreen(
     currentSubtext: Color
 ) {
     var filterCategory by remember { mutableStateOf("All") }
+    var filterType by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
 
     Column(
@@ -715,6 +716,20 @@ fun TransactionsScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        Text("Filter by Type", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Income", "Expense").forEach { type ->
+                FilterChip(
+                    selected = filterType == type,
+                    onClick = { filterType = type },
+                    label = { Text(type) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
         Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -738,8 +753,13 @@ fun TransactionsScreen(
 
         val displayedTransactions = transactions.filter { tx ->
             val matchesCategory = filterCategory == "All" || filterCategory.equals(tx.category, ignoreCase = true)
+            val matchesType = when (filterType) {
+                "Income" -> !tx.isExpense
+                "Expense" -> tx.isExpense
+                else -> true
+            }
             val matchesQuery = searchQuery.isBlank() || tx.note.contains(searchQuery, ignoreCase = true) || tx.category.contains(searchQuery, ignoreCase = true)
-            matchesCategory && matchesQuery
+            matchesCategory && matchesType && matchesQuery
         }
 
         if (displayedTransactions.isEmpty()) {
