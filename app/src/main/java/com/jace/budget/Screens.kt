@@ -315,6 +315,23 @@ fun DashboardScreen(
             )
         )
 
+        val newSpentToday = spentToday + if (isExpense) amount else 0.0
+        if (dailyBudget > 0 && newSpentToday > dailyBudget) {
+            NotificationHelper.sendBudgetAlert(
+                context,
+                "Daily Budget Exceeded!",
+                "You have spent ${formatKsh(newSpentToday)} today, exceeding your daily limit of ${formatKsh(dailyBudget)}."
+            )
+        }
+        val newMonthlyExpenses = monthlyExpenses + if (isExpense) amount else 0.0
+        if (monthlyBudgetGoal > 0 && newMonthlyExpenses > monthlyBudgetGoal) {
+            NotificationHelper.sendBudgetAlert(
+                context,
+                "Monthly Budget Goal Exceeded!",
+                "Your monthly expenses have reached ${formatKsh(newMonthlyExpenses)}, exceeding your goal of ${formatKsh(monthlyBudgetGoal)}."
+            )
+        }
+
         amountText = ""
         noteText = ""
         inputError = false
