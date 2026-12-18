@@ -147,7 +147,7 @@ fun AppRoot() {
                                     })
 
                                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                                    .setTitle("Unlock MyUpkeep")
+                                    .setTitle("Unlock MyBudget")
                                     .setSubtitle("Log in using your biometric credential")
                                     .setNegativeButtonText("Use Passcode")
                                     .build()
@@ -358,7 +358,7 @@ fun BudgetScreen(onLock: () -> Unit) {
             ) {
                 Column {
                     Text(
-                        text = "MyUpkeep",
+                        text = "MyBudget",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = Green
@@ -380,7 +380,7 @@ fun BudgetScreen(onLock: () -> Unit) {
                             val csv = exportTransactionsCsv(transactions)
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "MyUpkeep Transactions Backup")
+                                putExtra(Intent.EXTRA_SUBJECT, "MyBudget Transactions Backup")
                                 putExtra(Intent.EXTRA_TEXT, csv)
                             }
                             context.startActivity(Intent.createChooser(intent, "Export Transactions CSV"))

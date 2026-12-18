@@ -353,7 +353,7 @@ fun DashboardScreen(
         ) {
             Column {
                 Text(
-                    text = "MyUpkeep",
+                    text = "MyBudget",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = Green
@@ -391,7 +391,7 @@ fun DashboardScreen(
                         val csv = exportTransactionsCsv(transactions)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "MyUpkeep Transactions Backup")
+                            putExtra(Intent.EXTRA_SUBJECT, "MyBudget Transactions Backup")
                             putExtra(Intent.EXTRA_TEXT, csv)
                         }
                         context.startActivity(Intent.createChooser(intent, "Export Transactions CSV"))

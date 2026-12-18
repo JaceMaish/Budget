@@ -62,7 +62,7 @@ fun LoginScreen(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text = if (isSettingUp) "Set Up Passcode" else "Unlock MyUpkeep",
+                text = if (isSettingUp) "Set Up Passcode" else "Unlock MyBudget",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = DarkText
