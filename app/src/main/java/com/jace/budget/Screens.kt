@@ -180,6 +180,12 @@ fun MainAppScaffold(onLock: () -> Unit) {
                         transactions.add(0, newTx)
                         TransactionStorage.save(context, transactions)
                     },
+                    onClearAllData = {
+                        transactions.clear()
+                        dailyBudget = 0.0
+                        monthlyBudgetGoal = 0.0
+                        TransactionStorage.clearAllData(context)
+                    },
                     isDarkMode = isDarkMode,
                     onToggleDarkMode = {
                         isDarkMode = !isDarkMode
@@ -197,6 +203,10 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     onDeleteTransaction = { tx ->
                         transactions.remove(tx)
                         TransactionStorage.save(context, transactions)
+                    },
+                    onClearAllTransactions = {
+                        transactions.clear()
+                        TransactionStorage.clearTransactions(context)
                     },
                     isDarkMode = isDarkMode,
                     currentCard = currentCard,
@@ -234,6 +244,7 @@ fun DashboardScreen(
     monthlyBudgetGoal: Double,
     onUpdateMonthlyBudget: (Double) -> Unit,
     onAddTransaction: (Transaction) -> Unit,
+    onClearAllData: () -> Unit,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
     currentCard: Color,
@@ -249,6 +260,32 @@ fun DashboardScreen(
     var inputError by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Food") }
     var selectedEmoji by remember { mutableStateOf("💰") }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Clear All App Data?", fontWeight = FontWeight.Bold, color = currentText) },
+            text = { Text("This will delete all transactions, recurring items, and budget limits so you can start fresh for testing.", color = currentSubtext) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearDialog = false
+                        onClearAllData()
+                        android.widget.Toast.makeText(context, "All transactions & budget values cleared!", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Clear All", color = Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
 
     val balance = transactions.sumOf {
         if (it.isExpense) -it.amount else it.amount
@@ -367,6 +404,22 @@ fun DashboardScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = currentCard,
+                    modifier = Modifier.size(42.dp),
+                    onClick = { showClearDialog = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Clear all data",
+                            tint = Red,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = currentCard,
@@ -694,14 +747,42 @@ fun DashboardScreen(
 fun TransactionsScreen(
     transactions: List<Transaction>,
     onDeleteTransaction: (Transaction) -> Unit,
+    onClearAllTransactions: () -> Unit,
     isDarkMode: Boolean,
     currentCard: Color,
     currentText: Color,
     currentSubtext: Color
 ) {
+    val context = LocalContext.current
     var filterCategory by remember { mutableStateOf("All") }
     var filterType by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Clear All Transactions?", fontWeight = FontWeight.Bold, color = currentText) },
+            text = { Text("Are you sure you want to delete all recorded transactions?", color = currentSubtext) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearDialog = false
+                        onClearAllTransactions()
+                        android.widget.Toast.makeText(context, "All transactions cleared!", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Clear All", color = Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -709,9 +790,22 @@ fun TransactionsScreen(
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
-        Text("All Transactions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = currentText)
-        Spacer(Modifier.height(4.dp))
-        Text("View and manage your recorded history.", color = currentSubtext, fontSize = 14.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("All Transactions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = currentText)
+                Spacer(Modifier.height(4.dp))
+                Text("View and manage your recorded history.", color = currentSubtext, fontSize = 14.sp)
+            }
+            if (transactions.isNotEmpty()) {
+                TextButton(onClick = { showClearDialog = true }) {
+                    Text("Clear All", color = Red, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
 
         OutlinedTextField(

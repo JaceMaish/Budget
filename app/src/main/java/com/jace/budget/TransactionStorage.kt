@@ -211,4 +211,32 @@ object TransactionStorage {
             false
         }
     }
+
+    fun clearTransactions(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY).apply()
+    }
+
+    fun clearRecurring(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(RECURRING_KEY).apply()
+    }
+
+    fun clearBudgets(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove("daily_budget")
+            .remove("monthly_budget")
+            .apply()
+    }
+
+    fun clearAllData(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY)
+            .remove(RECURRING_KEY)
+            .remove("daily_budget")
+            .remove("monthly_budget")
+            .apply()
+    }
 }
