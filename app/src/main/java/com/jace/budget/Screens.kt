@@ -262,16 +262,25 @@ fun DashboardScreen(
     var selectedEmoji by remember { mutableStateOf("💰") }
     var showClearDialog by remember { mutableStateOf(false) }
 
+    val savingsGoals = remember {
+        mutableStateListOf<SavingsGoal>().apply {
+            addAll(TransactionStorage.loadSavingsGoals(context))
+        }
+    }
+    var showAddGoalDialog by remember { mutableStateOf(false) }
+    var selectedGoalForDeposit by remember { mutableStateOf<SavingsGoal?>(null) }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text("Clear All App Data?", fontWeight = FontWeight.Bold, color = currentText) },
-            text = { Text("This will delete all transactions, recurring items, and budget limits so you can start fresh for testing.", color = currentSubtext) },
+            text = { Text("This will delete all transactions, recurring items, savings goals, and budget limits so you can start fresh for testing.", color = currentSubtext) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showClearDialog = false
                         onClearAllData()
+                        savingsGoals.clear()
                         android.widget.Toast.makeText(context, "All transactions & budget values cleared!", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 ) {
@@ -280,6 +289,150 @@ fun DashboardScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
+
+    if (showAddGoalDialog) {
+        var goalTitle by remember { mutableStateOf("") }
+        var goalTargetText by remember { mutableStateOf("") }
+        var goalEmoji by remember { mutableStateOf("🎯") }
+        var goalError by remember { mutableStateOf(false) }
+        val goalEmojis = listOf("🎯", "🚗", "🏠", "💻", "✈️", "🎓", "📱", "🛡️", "🏖️", "💍")
+
+        AlertDialog(
+            onDismissRequest = { showAddGoalDialog = false },
+            title = { Text("New Savings Goal", fontWeight = FontWeight.Bold, color = currentText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = goalTitle,
+                        onValueChange = { goalTitle = it; goalError = false },
+                        label = { Text("Goal Title (e.g. Emergency Fund)") },
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = goalTargetText,
+                        onValueChange = { goalTargetText = it; goalError = false },
+                        label = { Text("Target Amount (KSh)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Select Icon", fontSize = 13.sp, color = currentSubtext)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(goalEmojis) { emoji ->
+                            FilterChip(
+                                selected = emoji == goalEmoji,
+                                onClick = { goalEmoji = emoji },
+                                label = { Text(emoji, fontSize = 16.sp) }
+                            )
+                        }
+                    }
+                    if (goalError) {
+                        Text("Please enter a valid title and target amount.", color = Red, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = goalTargetText.toDoubleOrNull()
+                        if (goalTitle.isNotBlank() && target != null && target > 0) {
+                            val newGoal = SavingsGoal(
+                                title = goalTitle.trim(),
+                                targetAmount = target,
+                                emoji = goalEmoji
+                            )
+                            savingsGoals.add(newGoal)
+                            TransactionStorage.saveSavingsGoals(context, savingsGoals)
+                            showAddGoalDialog = false
+                        } else {
+                            goalError = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Green)
+                ) {
+                    Text("Create Goal")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddGoalDialog = false }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
+
+    selectedGoalForDeposit?.let { goal ->
+        var depositText by remember { mutableStateOf("") }
+        var depositError by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { selectedGoalForDeposit = null },
+            title = { Text("Deposit to ${goal.title}", fontWeight = FontWeight.Bold, color = currentText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Current progress: ${formatKsh(goal.currentAmount)} / ${formatKsh(goal.targetAmount)}", fontSize = 13.sp, color = currentSubtext)
+                    OutlinedTextField(
+                        value = depositText,
+                        onValueChange = { depositText = it; depositError = false },
+                        label = { Text("Amount to Deposit (KSh)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (depositError) {
+                        Text("Please enter a valid deposit amount.", color = Red, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val amount = depositText.toDoubleOrNull()
+                        if (amount != null && amount > 0) {
+                            val index = savingsGoals.indexOfFirst { it.id == goal.id }
+                            if (index != -1) {
+                                val updatedGoal = goal.copy(currentAmount = goal.currentAmount + amount)
+                                savingsGoals[index] = updatedGoal
+                                TransactionStorage.saveSavingsGoals(context, savingsGoals)
+                            }
+                            selectedGoalForDeposit = null
+                        } else {
+                            depositError = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Green)
+                ) {
+                    Text("Deposit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedGoalForDeposit = null }) {
                     Text("Cancel", color = currentSubtext)
                 }
             },
@@ -334,6 +487,52 @@ fun DashboardScreen(
         (spentToday / dailyBudget).toFloat().coerceIn(0f, 1f)
     } else {
         0f
+    }
+
+    // FINANCIAL HEALTH CALCULATION
+    val calendar = java.util.Calendar.getInstance()
+    val currentDayOfMonth = calendar.get(java.util.Calendar.DAY_OF_MONTH)
+    val daysInMonth = calendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+
+    var healthScore = 100
+    if (monthlyIncome > 0) {
+        val ratio = (monthlyExpenses / monthlyIncome) * 100
+        if (ratio > 100) healthScore -= 45
+        else if (ratio > 85) healthScore -= 30
+        else if (ratio > 70) healthScore -= 15
+    } else if (monthlyExpenses > 0) {
+        healthScore -= 25
+    }
+
+    if (monthlyBudgetGoal > 0) {
+        val expectedMaxSoFar = (monthlyBudgetGoal / daysInMonth) * currentDayOfMonth
+        if (monthlyExpenses > monthlyBudgetGoal) healthScore -= 35
+        else if (monthlyExpenses > expectedMaxSoFar) healthScore -= 15
+    }
+
+    if (dailyBudget > 0 && spentToday > dailyBudget) {
+        healthScore -= 15
+    }
+
+    val finalScore = healthScore.coerceIn(5, 100)
+    val (scoreRating, scoreColor, scoreEmoji) = when {
+        finalScore >= 80 -> Triple("Excellent Pace", Green, "🌟")
+        finalScore >= 60 -> Triple("Good Shape", Green, "👍")
+        finalScore >= 40 -> Triple("Moderate Caution", Color(0xFFFF9F1C), "⚠️")
+        else -> Triple("High Spending Alert", Red, "🚨")
+    }
+
+    val healthAdvice = when {
+        monthlyTransactions.isEmpty() -> "No transactions logged this month. Add income & expenses to calculate insights!"
+        monthlyBudgetGoal > 0 && monthlyExpenses > monthlyBudgetGoal -> "Exceeded monthly goal of ${formatKsh(monthlyBudgetGoal)}. Limit discretionary spending."
+        monthlyIncome > 0 && monthlyExpenses > monthlyIncome -> "Expenses exceed income by ${formatKsh(monthlyExpenses - monthlyIncome)}. Watch out for high expenses."
+        dailyBudget > 0 && spentToday > dailyBudget -> "Exceeded today's daily limit of ${formatKsh(dailyBudget)}. Try to spend less tomorrow."
+        monthlyBudgetGoal > 0 -> {
+            val remaining = monthlyBudgetGoal - monthlyExpenses
+            val daysLeft = daysInMonth - currentDayOfMonth + 1
+            "You have ${formatKsh(remaining)} remaining for the next $daysLeft days."
+        }
+        else -> "Your finances are looking stable. Keep tracking your daily expenses!"
     }
 
     fun addTransaction(isExpense: Boolean) {
@@ -505,6 +704,56 @@ fun DashboardScreen(
             }
         }
 
+        // FINANCIAL HEALTH SCORE & INSIGHTS
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = currentCard),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Star, contentDescription = null, tint = Green, modifier = Modifier.size(22.dp))
+                        Text("Financial Health Score", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = currentText)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = scoreColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = "$scoreEmoji $finalScore/100 ($scoreRating)",
+                            color = scoreColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { (finalScore / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = scoreColor,
+                    trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = scoreColor, modifier = Modifier.size(18.dp))
+                    Text(healthAdvice, fontSize = 13.sp, color = currentSubtext, lineHeight = 18.sp)
+                }
+            }
+        }
+
         Spacer(Modifier.height(20.dp))
 
         // MONTHLY OVERVIEW
@@ -549,6 +798,104 @@ fun DashboardScreen(
                                 color = Green,
                                 trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // SAVINGS VAULTS & GOALS
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Savings Vaults & Goals", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = currentText)
+            TextButton(onClick = { showAddGoalDialog = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Green, modifier = Modifier.size(18.dp))
+                    Text("New Goal", color = Green, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (savingsGoals.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = currentCard),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Rounded.Savings, contentDescription = null, tint = Green, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("No Savings Goals Yet", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = currentText)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Set up target vaults for emergency funds, tech, or trips.", fontSize = 13.sp, color = currentSubtext)
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                savingsGoals.forEach { goal ->
+                    val goalProgress = if (goal.targetAmount > 0) (goal.currentAmount / goal.targetAmount).toFloat().coerceIn(0f, 1f) else 0f
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = currentCard),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(goal.emoji, fontSize = 22.sp)
+                                    Column {
+                                        Text(goal.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = currentText)
+                                        Text("${(goalProgress * 100).toInt()}% saved", fontSize = 12.sp, color = currentSubtext)
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${formatKsh(goal.currentAmount)} / ${formatKsh(goal.targetAmount)}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Green
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            savingsGoals.remove(goal)
+                                            TransactionStorage.saveSavingsGoals(context, savingsGoals)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete Goal", tint = currentSubtext, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { goalProgress },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                color = Green,
+                                trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = { selectedGoalForDeposit = goal },
+                                colors = ButtonDefaults.buttonColors(containerColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("+ Deposit Funds", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

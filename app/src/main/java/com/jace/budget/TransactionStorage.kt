@@ -15,10 +15,19 @@ data class RecurringTransaction(
     val lastProcessedDate: Long = System.currentTimeMillis()
 )
 
+data class SavingsGoal(
+    val id: String = System.currentTimeMillis().toString(),
+    val title: String,
+    val targetAmount: Double,
+    val currentAmount: Double = 0.0,
+    val emoji: String = "🎯"
+)
+
 object TransactionStorage {
     private const val PREFS = "budget_prefs"
     private const val KEY = "transactions"
     private const val RECURRING_KEY = "recurring_transactions"
+    private const val SAVINGS_KEY = "savings_goals"
 
     fun save(context: Context, list: List<Transaction>) {
         val array = JSONArray()
@@ -212,6 +221,37 @@ object TransactionStorage {
         }
     }
 
+    fun saveSavingsGoals(context: Context, list: List<SavingsGoal>) {
+        val array = JSONArray()
+        list.forEach {
+            array.put(JSONObject().apply {
+                put("id", it.id)
+                put("title", it.title)
+                put("targetAmount", it.targetAmount)
+                put("currentAmount", it.currentAmount)
+                put("emoji", it.emoji)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(SAVINGS_KEY, array.toString()).apply()
+    }
+
+    fun loadSavingsGoals(context: Context): List<SavingsGoal> {
+        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SAVINGS_KEY, null) ?: return emptyList()
+        val array = JSONArray(json)
+        return List(array.length()) { i ->
+            val o = array.getJSONObject(i)
+            SavingsGoal(
+                id = o.optString("id", System.currentTimeMillis().toString()),
+                title = o.getString("title"),
+                targetAmount = o.getDouble("targetAmount"),
+                currentAmount = o.optDouble("currentAmount", 0.0),
+                emoji = o.optString("emoji", "🎯")
+            )
+        }
+    }
+
     fun clearTransactions(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().remove(KEY).apply()
@@ -235,6 +275,7 @@ object TransactionStorage {
             .edit()
             .remove(KEY)
             .remove(RECURRING_KEY)
+            .remove(SAVINGS_KEY)
             .remove("daily_budget")
             .remove("monthly_budget")
             .apply()
