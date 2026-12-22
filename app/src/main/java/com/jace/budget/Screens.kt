@@ -21,7 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.compose.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
 import com.jace.budget.ui.components.CategoryBadge
 import com.jace.budget.ui.components.EmptyStateCard
 import java.text.SimpleDateFormat
@@ -30,8 +32,10 @@ import java.util.Locale
 
 @Composable
 fun MainAppScaffold(onLock: () -> Unit) {
-    val navController = rememberNavController()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+
     val transactions = remember {
         mutableStateListOf<Transaction>().apply {
             addAll(TransactionStorage.load(context))
@@ -57,22 +61,13 @@ fun MainAppScaffold(onLock: () -> Unit) {
                 containerColor = currentCard,
                 contentColor = Green
             ) {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-
                 NavigationBarItem(
                     icon = { Icon(Icons.Rounded.Dashboard, contentDescription = "Dashboard") },
                     label = { Text("Dashboard") },
-                    selected = currentRoute == "dashboard",
+                    selected = pagerState.currentPage == 0,
                     onClick = {
-                        if (currentRoute != "dashboard") {
-                            navController.navigate("dashboard") {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(0)
                         }
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -87,16 +82,10 @@ fun MainAppScaffold(onLock: () -> Unit) {
                 NavigationBarItem(
                     icon = { Icon(Icons.Rounded.Receipt, contentDescription = "Transactions") },
                     label = { Text("Transactions") },
-                    selected = currentRoute == "transactions",
+                    selected = pagerState.currentPage == 1,
                     onClick = {
-                        if (currentRoute != "transactions") {
-                            navController.navigate("transactions") {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(1)
                         }
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -111,16 +100,10 @@ fun MainAppScaffold(onLock: () -> Unit) {
                 NavigationBarItem(
                     icon = { Icon(Icons.Rounded.BarChart, contentDescription = "Analytics") },
                     label = { Text("Analytics") },
-                    selected = currentRoute == "analytics",
+                    selected = pagerState.currentPage == 2,
                     onClick = {
-                        if (currentRoute != "analytics") {
-                            navController.navigate("analytics") {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(2)
                         }
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -135,16 +118,10 @@ fun MainAppScaffold(onLock: () -> Unit) {
                 NavigationBarItem(
                     icon = { Icon(Icons.Rounded.Repeat, contentDescription = "Recurring") },
                     label = { Text("Recurring") },
-                    selected = currentRoute == "recurring",
+                    selected = pagerState.currentPage == 3,
                     onClick = {
-                        if (currentRoute != "recurring") {
-                            navController.navigate("recurring") {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(3)
                         }
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -158,13 +135,14 @@ fun MainAppScaffold(onLock: () -> Unit) {
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = "dashboard",
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable("dashboard") {
-                DashboardScreen(
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) { page ->
+            when (page) {
+                0 -> DashboardScreen(
                     transactions = transactions,
                     dailyBudget = dailyBudget,
                     onUpdateDailyBudget = { newBudget ->
@@ -196,9 +174,7 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     currentSubtext = currentSubtext,
                     onLock = onLock
                 )
-            }
-            composable("transactions") {
-                TransactionsScreen(
+                1 -> TransactionsScreen(
                     transactions = transactions,
                     onDeleteTransaction = { tx ->
                         transactions.remove(tx)
@@ -213,9 +189,7 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     currentText = currentText,
                     currentSubtext = currentSubtext
                 )
-            }
-            composable("analytics") {
-                AnalyticsScreen(
+                2 -> AnalyticsScreen(
                     transactions = transactions,
                     monthlyBudgetGoal = monthlyBudgetGoal,
                     isDarkMode = isDarkMode,
@@ -223,9 +197,7 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     currentText = currentText,
                     currentSubtext = currentSubtext
                 )
-            }
-            composable("recurring") {
-                RecurringTransactionsScreen(
+                3 -> RecurringTransactionsScreen(
                     isDarkMode = isDarkMode,
                     currentCard = currentCard,
                     currentText = currentText,
