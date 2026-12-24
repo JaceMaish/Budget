@@ -216,6 +216,32 @@ object TransactionStorage {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("monthly_budget", null)?.toDoubleOrNull() ?: 0.0
 
+    fun saveCategoryBudgets(context: Context, map: Map<String, Double>) {
+        val json = JSONObject()
+        map.forEach { (cat, limit) ->
+            json.put(cat, limit)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("category_budgets", json.toString()).apply()
+    }
+
+    fun loadCategoryBudgets(context: Context): Map<String, Double> {
+        val jsonString = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("category_budgets", null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(jsonString)
+            val map = mutableMapOf<String, Double>()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = json.getDouble(key)
+            }
+            map
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
     fun saveDarkMode(context: Context, isDark: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean("dark_mode", isDark).apply()

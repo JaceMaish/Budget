@@ -548,6 +548,30 @@ fun DashboardScreen(
             )
         }
 
+        if (isExpense) {
+            val categoryBudgets = TransactionStorage.loadCategoryBudgets(context)
+            val limit = categoryBudgets[selectedCategory]
+            if (limit != null && limit > 0) {
+                val currentCategorySpent = monthlyTransactions
+                    .filter { it.isExpense && it.category.equals(selectedCategory, ignoreCase = true) }
+                    .sumOf { it.amount }
+                val newCategorySpent = currentCategorySpent + amount
+                if (newCategorySpent > limit) {
+                    NotificationHelper.sendBudgetAlert(
+                        context,
+                        "Category Limit Exceeded!",
+                        "Your $selectedCategory spending reached ${formatKsh(newCategorySpent)}, exceeding your limit of ${formatKsh(limit)}."
+                    )
+                } else if (newCategorySpent >= limit * 0.8) {
+                    NotificationHelper.sendBudgetAlert(
+                        context,
+                        "Category Budget Warning!",
+                        "Your $selectedCategory spending reached 80% of your limit (${formatKsh(newCategorySpent)} / ${formatKsh(limit)})."
+                    )
+                }
+            }
+        }
+
         amountText = ""
         noteText = ""
         inputError = false

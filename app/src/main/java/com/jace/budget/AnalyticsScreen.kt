@@ -1,11 +1,14 @@
 package com.jace.budget
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jace.budget.ui.components.CategoryBadge
@@ -34,6 +38,10 @@ fun AnalyticsScreen(
     val dailyBudget = remember(context) { TransactionStorage.loadBudget(context) }
     val hasPasscode = remember(context) { !TransactionStorage.loadPasscode(context).isNullOrBlank() }
 
+    var categoryBudgets by remember { mutableStateOf(TransactionStorage.loadCategoryBudgets(context)) }
+    var selectedCategoryForLimit by remember { mutableStateOf<String?>(null) }
+    var limitInputText by remember { mutableStateOf("") }
+
     val streakSummary = remember(transactions.size, transactions.map { it.date }, dailyBudget, hasPasscode) {
         StreakHelper.calculateStreakAndBadges(transactions, dailyBudget, hasPasscode)
     }
@@ -48,6 +56,62 @@ fun AnalyticsScreen(
         monthlyTransactions.filter { it.isExpense && it.category.equals(cat, true) }
             .sumOf { it.amount }
     }.filter { it.value > 0 }
+
+    if (selectedCategoryForLimit != null) {
+        val categoryName = selectedCategoryForLimit!!
+        AlertDialog(
+            onDismissRequest = { selectedCategoryForLimit = null },
+            title = { Text("Set Budget for $categoryName", fontWeight = FontWeight.Bold, color = currentText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Set a max spending limit for $categoryName this month. Enter 0 to remove.",
+                        color = currentSubtext,
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = limitInputText,
+                        onValueChange = { limitInputText = it },
+                        label = { Text("Monthly Limit (KSh)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val limit = limitInputText.toDoubleOrNull()
+                        val newMap = categoryBudgets.toMutableMap()
+                        if (limit != null && limit > 0) {
+                            newMap[categoryName] = limit
+                        } else {
+                            newMap.remove(categoryName)
+                        }
+                        categoryBudgets = newMap
+                        TransactionStorage.saveCategoryBudgets(context, newMap)
+                        selectedCategoryForLimit = null
+                        limitInputText = ""
+                    }
+                ) {
+                    Text("Save", color = Green, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedCategoryForLimit = null }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -107,7 +171,19 @@ fun AnalyticsScreen(
         }
 
         item {
-            Text("Category Breakdown", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = currentText)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Category Breakdown", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = currentText)
+                Text(
+                    "Tap category to set limit",
+                    fontSize = 12.sp,
+                    color = Green,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         if (expensesByCategory.isEmpty()) {
@@ -120,10 +196,39 @@ fun AnalyticsScreen(
             }
         } else {
             items(expensesByCategory.toList()) { (category, amount) ->
-                val percentage = if (monthlyExpenses > 0) (amount / monthlyExpenses).toFloat().coerceIn(0f, 1f) else 0f
+                val limit = categoryBudgets[category]
+                val progressFraction = if (limit != null && limit > 0) {
+                    (amount / limit).toFloat().coerceIn(0f, 1f)
+                } else {
+                    if (monthlyExpenses > 0) (amount / monthlyExpenses).toFloat().coerceIn(0f, 1f) else 0f
+                }
+
+                val isExceeded = limit != null && limit > 0 && amount > limit
+                val isWarning = limit != null && limit > 0 && !isExceeded && (amount / limit) >= 0.8
+
+                val barColor = when {
+                    isExceeded -> Red
+                    isWarning -> Color(0xFFFF9F1C)
+                    else -> Green
+                }
+
+                val statusText = if (limit != null && limit > 0) {
+                    when {
+                        amount > limit -> "🚨 Exceeded by ${formatKsh(amount - limit)}"
+                        amount / limit >= 0.8 -> "⚠️ 80%+ Used (Limit: ${formatKsh(limit)})"
+                        else -> "Limit: ${formatKsh(limit)}"
+                    }
+                } else {
+                    "${((if (monthlyExpenses > 0) amount / monthlyExpenses else 0.0) * 100).toInt()}% of total expenses"
+                }
 
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedCategoryForLimit = category
+                            limitInputText = limit?.toInt()?.toString() ?: ""
+                        },
                     colors = CardDefaults.cardColors(containerColor = currentCard),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -136,15 +241,29 @@ fun AnalyticsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CategoryBadge(
                                     iconKey = categoryToIconKey(category),
-                                    color = Green,
+                                    color = barColor,
                                     size = 36.dp,
                                     iconSize = 18.dp
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column {
-                                    Text(category, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = currentText)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(category, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = currentText)
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            Icons.Rounded.Edit,
+                                            contentDescription = "Edit limit",
+                                            tint = currentSubtext,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                     Spacer(Modifier.height(2.dp))
-                                    Text("${(percentage * 100).toInt()}% of total expenses", fontSize = 12.sp, color = currentSubtext)
+                                    Text(
+                                        statusText,
+                                        fontSize = 12.sp,
+                                        color = if (isExceeded) Red else if (isWarning) Color(0xFFFF9F1C) else currentSubtext,
+                                        fontWeight = if (isExceeded || isWarning) FontWeight.Bold else FontWeight.Normal
+                                    )
                                 }
                             }
                             Text(formatKsh(amount), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = currentText)
@@ -152,12 +271,12 @@ fun AnalyticsScreen(
 
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = { percentage },
+                            progress = { progressFraction },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
-                            color = Green,
+                            color = barColor,
                             trackColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                         )
                     }
