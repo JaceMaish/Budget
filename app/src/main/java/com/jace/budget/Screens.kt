@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import kotlinx.coroutines.launch
 import com.jace.budget.ui.components.CategoryBadge
 import com.jace.budget.ui.components.EmptyStateCard
+import com.jace.budget.ui.components.StreakCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -241,6 +242,11 @@ fun DashboardScreen(
     }
     var showAddGoalDialog by remember { mutableStateOf(false) }
     var selectedGoalForDeposit by remember { mutableStateOf<SavingsGoal?>(null) }
+
+    val hasPasscode = remember(context) { !TransactionStorage.loadPasscode(context).isNullOrBlank() }
+    val streakSummary = remember(transactions.size, transactions.map { it.date }, dailyBudget, hasPasscode) {
+        StreakHelper.calculateStreakAndBadges(transactions, dailyBudget, hasPasscode)
+    }
 
     if (showClearDialog) {
         AlertDialog(
@@ -725,6 +731,17 @@ fun DashboardScreen(
                 }
             }
         }
+
+        Spacer(Modifier.height(18.dp))
+
+        // STREAK & ACHIEVEMENTS CARD
+        StreakCard(
+            streakSummary = streakSummary,
+            isDarkMode = isDarkMode,
+            currentCard = currentCard,
+            currentText = currentText,
+            currentSubtext = currentSubtext
+        )
 
         Spacer(Modifier.height(20.dp))
 

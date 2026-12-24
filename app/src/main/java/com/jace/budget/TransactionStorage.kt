@@ -1,6 +1,10 @@
 package com.jace.budget
 
 import android.content.Context
+import com.jace.budget.data.AppDatabase
+import com.jace.budget.data.RecurringTransactionEntity
+import com.jace.budget.data.SavingsGoalEntity
+import com.jace.budget.data.TransactionEntity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -28,73 +32,124 @@ object TransactionStorage {
     private const val KEY = "transactions"
     private const val RECURRING_KEY = "recurring_transactions"
     private const val SAVINGS_KEY = "savings_goals"
+    private const val MIGRATED_KEY = "room_migrated"
+
+    @Synchronized
+    private fun migrateFromSharedPreferencesIfNecessary(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(MIGRATED_KEY, false)) return
+
+        val db = AppDatabase.getInstance(context)
+
+        // Migrate Transactions
+        val jsonTransactions = prefs.getString(KEY, null)
+        if (!jsonTransactions.isNullOrBlank()) {
+            try {
+                val array = JSONArray(jsonTransactions)
+                val entities = List(array.length()) { i ->
+                    val o = array.getJSONObject(i)
+                    TransactionEntity(
+                        amount = o.getDouble("amount"),
+                        isExpense = o.getBoolean("isExpense"),
+                        note = o.getString("note"),
+                        date = o.getLong("date"),
+                        category = o.optString("category", "Other"),
+                        emoji = o.optString("emoji", "💰")
+                    )
+                }
+                if (entities.isNotEmpty()) {
+                    db.transactionDao().insertAll(entities)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Migrate Recurring
+        val jsonRecurring = prefs.getString(RECURRING_KEY, null)
+        if (!jsonRecurring.isNullOrBlank()) {
+            try {
+                val array = JSONArray(jsonRecurring)
+                val entities = List(array.length()) { i ->
+                    val o = array.getJSONObject(i)
+                    RecurringTransactionEntity(
+                        id = o.optString("id", System.currentTimeMillis().toString() + i),
+                        amount = o.getDouble("amount"),
+                        isExpense = o.getBoolean("isExpense"),
+                        note = o.getString("note"),
+                        category = o.optString("category", "Other"),
+                        interval = o.optString("interval", "Monthly"),
+                        lastProcessedDate = o.optLong("lastProcessedDate", System.currentTimeMillis())
+                    )
+                }
+                if (entities.isNotEmpty()) {
+                    db.recurringTransactionDao().insertAll(entities)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Migrate Savings Goals
+        val jsonSavings = prefs.getString(SAVINGS_KEY, null)
+        if (!jsonSavings.isNullOrBlank()) {
+            try {
+                val array = JSONArray(jsonSavings)
+                val entities = List(array.length()) { i ->
+                    val o = array.getJSONObject(i)
+                    SavingsGoalEntity(
+                        id = o.optString("id", System.currentTimeMillis().toString() + i),
+                        title = o.getString("title"),
+                        targetAmount = o.getDouble("targetAmount"),
+                        currentAmount = o.optDouble("currentAmount", 0.0),
+                        emoji = o.optString("emoji", "🎯")
+                    )
+                }
+                if (entities.isNotEmpty()) {
+                    db.savingsGoalDao().insertAll(entities)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Mark migration complete and remove legacy JSON keys
+        prefs.edit()
+            .putBoolean(MIGRATED_KEY, true)
+            .remove(KEY)
+            .remove(RECURRING_KEY)
+            .remove(SAVINGS_KEY)
+            .apply()
+    }
 
     fun save(context: Context, list: List<Transaction>) {
-        val array = JSONArray()
-        list.forEach {
-            array.put(JSONObject().apply {
-                put("amount", it.amount)
-                put("isExpense", it.isExpense)
-                put("note", it.note)
-                put("date", it.date)
-                put("category", it.category)
-                put("emoji", it.emoji)
-            })
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, array.toString()).apply()
+        migrateFromSharedPreferencesIfNecessary(context)
+        val dao = AppDatabase.getInstance(context).transactionDao()
+        dao.deleteAll()
+        dao.insertAll(list.map { TransactionEntity.fromDomainModel(it) })
     }
 
     fun load(context: Context): List<Transaction> {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null) ?: return emptyList()
-        val array = JSONArray(json)
-        return List(array.length()) { i ->
-            val o = array.getJSONObject(i)
-            Transaction(
-                amount = o.getDouble("amount"),
-                isExpense = o.getBoolean("isExpense"),
-                note = o.getString("note"),
-                date = o.getLong("date"),
-                category = o.optString("category", "Other"),
-                emoji = o.optString("emoji", "💰")
-            )
-        }
+        migrateFromSharedPreferencesIfNecessary(context)
+        return AppDatabase.getInstance(context)
+            .transactionDao()
+            .getAllTransactions()
+            .map { it.toDomainModel() }
     }
 
     fun saveRecurring(context: Context, list: List<RecurringTransaction>) {
-        val array = JSONArray()
-        list.forEach {
-            array.put(JSONObject().apply {
-                put("id", it.id)
-                put("amount", it.amount)
-                put("isExpense", it.isExpense)
-                put("note", it.note)
-                put("category", it.category)
-                put("interval", it.interval)
-                put("lastProcessedDate", it.lastProcessedDate)
-            })
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(RECURRING_KEY, array.toString()).apply()
+        migrateFromSharedPreferencesIfNecessary(context)
+        val dao = AppDatabase.getInstance(context).recurringTransactionDao()
+        dao.deleteAll()
+        dao.insertAll(list.map { RecurringTransactionEntity.fromDomainModel(it) })
     }
 
     fun loadRecurring(context: Context): List<RecurringTransaction> {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(RECURRING_KEY, null) ?: return emptyList()
-        val array = JSONArray(json)
-        return List(array.length()) { i ->
-            val o = array.getJSONObject(i)
-            RecurringTransaction(
-                id = o.optString("id", System.currentTimeMillis().toString()),
-                amount = o.getDouble("amount"),
-                isExpense = o.getBoolean("isExpense"),
-                note = o.getString("note"),
-                category = o.optString("category", "Other"),
-                interval = o.optString("interval", "Monthly"),
-                lastProcessedDate = o.getLong("lastProcessedDate")
-            )
-        }
+        migrateFromSharedPreferencesIfNecessary(context)
+        return AppDatabase.getInstance(context)
+            .recurringTransactionDao()
+            .getAllRecurring()
+            .map { it.toDomainModel() }
     }
 
     fun checkAndProcessRecurring(context: Context) {
@@ -222,44 +277,28 @@ object TransactionStorage {
     }
 
     fun saveSavingsGoals(context: Context, list: List<SavingsGoal>) {
-        val array = JSONArray()
-        list.forEach {
-            array.put(JSONObject().apply {
-                put("id", it.id)
-                put("title", it.title)
-                put("targetAmount", it.targetAmount)
-                put("currentAmount", it.currentAmount)
-                put("emoji", it.emoji)
-            })
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(SAVINGS_KEY, array.toString()).apply()
+        migrateFromSharedPreferencesIfNecessary(context)
+        val dao = AppDatabase.getInstance(context).savingsGoalDao()
+        dao.deleteAll()
+        dao.insertAll(list.map { SavingsGoalEntity.fromDomainModel(it) })
     }
 
     fun loadSavingsGoals(context: Context): List<SavingsGoal> {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(SAVINGS_KEY, null) ?: return emptyList()
-        val array = JSONArray(json)
-        return List(array.length()) { i ->
-            val o = array.getJSONObject(i)
-            SavingsGoal(
-                id = o.optString("id", System.currentTimeMillis().toString()),
-                title = o.getString("title"),
-                targetAmount = o.getDouble("targetAmount"),
-                currentAmount = o.optDouble("currentAmount", 0.0),
-                emoji = o.optString("emoji", "🎯")
-            )
-        }
+        migrateFromSharedPreferencesIfNecessary(context)
+        return AppDatabase.getInstance(context)
+            .savingsGoalDao()
+            .getAllGoals()
+            .map { it.toDomainModel() }
     }
 
     fun clearTransactions(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(KEY).apply()
+        migrateFromSharedPreferencesIfNecessary(context)
+        AppDatabase.getInstance(context).transactionDao().deleteAll()
     }
 
     fun clearRecurring(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(RECURRING_KEY).apply()
+        migrateFromSharedPreferencesIfNecessary(context)
+        AppDatabase.getInstance(context).recurringTransactionDao().deleteAll()
     }
 
     fun clearBudgets(context: Context) {
@@ -271,11 +310,13 @@ object TransactionStorage {
     }
 
     fun clearAllData(context: Context) {
+        migrateFromSharedPreferencesIfNecessary(context)
+        val db = AppDatabase.getInstance(context)
+        db.transactionDao().deleteAll()
+        db.recurringTransactionDao().deleteAll()
+        db.savingsGoalDao().deleteAll()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .remove(KEY)
-            .remove(RECURRING_KEY)
-            .remove(SAVINGS_KEY)
             .remove("daily_budget")
             .remove("monthly_budget")
             .apply()
