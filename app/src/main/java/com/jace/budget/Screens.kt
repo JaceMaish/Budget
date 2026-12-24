@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import kotlinx.coroutines.launch
+import com.jace.budget.ui.components.BurnRateCard
 import com.jace.budget.ui.components.CategoryBadge
 import com.jace.budget.ui.components.EmptyStateCard
 import com.jace.budget.ui.components.StreakCard
@@ -755,6 +756,18 @@ fun DashboardScreen(
                 }
             }
         }
+
+        Spacer(Modifier.height(18.dp))
+
+        // MONTHLY BURN RATE & FORECAST CARD
+        BurnRateCard(
+            transactions = transactions,
+            monthlyBudgetGoal = monthlyBudgetGoal,
+            isDarkMode = isDarkMode,
+            currentCard = currentCard,
+            currentText = currentText,
+            currentSubtext = currentSubtext
+        )
 
         Spacer(Modifier.height(18.dp))
 

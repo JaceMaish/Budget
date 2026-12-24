@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jace.budget.ui.components.BurnRateCard
 import com.jace.budget.ui.components.CategoryBadge
 import com.jace.budget.ui.components.EmptyStateCard
 
@@ -168,6 +169,18 @@ fun AnalyticsScreen(
                     }
                 }
             }
+        }
+
+        // Burn Rate & Forecast Card
+        item {
+            BurnRateCard(
+                transactions = transactions,
+                monthlyBudgetGoal = monthlyBudgetGoal,
+                isDarkMode = isDarkMode,
+                currentCard = currentCard,
+                currentText = currentText,
+                currentSubtext = currentSubtext
+            )
         }
 
         item {
