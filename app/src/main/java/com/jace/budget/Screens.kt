@@ -178,6 +178,13 @@ fun MainAppScaffold(onLock: () -> Unit) {
                 )
                 1 -> TransactionsScreen(
                     transactions = transactions,
+                    onEditTransaction = { oldTx, newTx ->
+                        val index = transactions.indexOf(oldTx)
+                        if (index != -1) {
+                            transactions[index] = newTx
+                            TransactionStorage.save(context, transactions)
+                        }
+                    },
                     onDeleteTransaction = { tx ->
                         transactions.remove(tx)
                         TransactionStorage.save(context, transactions)
@@ -1119,6 +1126,7 @@ fun DashboardScreen(
 @Composable
 fun TransactionsScreen(
     transactions: List<Transaction>,
+    onEditTransaction: (Transaction, Transaction) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit,
     onClearAllTransactions: () -> Unit,
     isDarkMode: Boolean,
@@ -1129,8 +1137,10 @@ fun TransactionsScreen(
     val context = LocalContext.current
     var filterCategory by remember { mutableStateOf("All") }
     var filterType by remember { mutableStateOf("All") }
+    var filterDateRange by remember { mutableStateOf("All Time") }
     var searchQuery by remember { mutableStateOf("") }
     var showClearDialog by remember { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
 
     if (showClearDialog) {
         AlertDialog(
@@ -1150,6 +1160,98 @@ fun TransactionsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel", color = currentSubtext)
+                }
+            },
+            containerColor = currentCard
+        )
+    }
+
+    if (editingTransaction != null) {
+        val txToEdit = editingTransaction!!
+        var editAmountText by remember { mutableStateOf(txToEdit.amount.toInt().toString()) }
+        var editNoteText by remember { mutableStateOf(txToEdit.note) }
+        var editCategory by remember { mutableStateOf(txToEdit.category) }
+        var editEmoji by remember { mutableStateOf(txToEdit.emoji) }
+        var editIsExpense by remember { mutableStateOf(txToEdit.isExpense) }
+
+        AlertDialog(
+            onDismissRequest = { editingTransaction = null },
+            title = { Text("Edit Transaction", fontWeight = FontWeight.Bold, color = currentText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editAmountText,
+                        onValueChange = { editAmountText = it },
+                        label = { Text("Amount (KSh)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editNoteText,
+                        onValueChange = { editNoteText = it },
+                        label = { Text("Description") },
+                        textStyle = LocalTextStyle.current.copy(color = currentText),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = currentText, unfocusedTextColor = currentText,
+                            focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
+                            focusedLabelColor = Green, unfocusedLabelColor = currentSubtext, cursorColor = Green
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = editIsExpense,
+                            onClick = { editIsExpense = true },
+                            label = { Text("Expense") }
+                        )
+                        FilterChip(
+                            selected = !editIsExpense,
+                            onClick = { editIsExpense = false },
+                            label = { Text("Income") }
+                        )
+                    }
+                    Text("Category", fontSize = 12.sp, color = currentSubtext)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(categories) { cat ->
+                            FilterChip(
+                                selected = cat == editCategory,
+                                onClick = { editCategory = cat },
+                                label = { Text(cat, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val amount = editAmountText.toDoubleOrNull()
+                        if (amount != null && amount > 0) {
+                            val updatedTx = txToEdit.copy(
+                                amount = amount,
+                                note = editNoteText.trim(),
+                                category = editCategory,
+                                emoji = editEmoji,
+                                isExpense = editIsExpense
+                            )
+                            onEditTransaction(txToEdit, updatedTx)
+                            editingTransaction = null
+                        }
+                    }
+                ) {
+                    Text("Save", color = Green, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTransaction = null }) {
                     Text("Cancel", color = currentSubtext)
                 }
             },
@@ -1179,7 +1281,70 @@ fun TransactionsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+
+        // DATE RANGE, TYPE & CATEGORY FILTERS
+        val nowMs = System.currentTimeMillis()
+        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(nowMs))
+        val calendar = java.util.Calendar.getInstance()
+        calendar.set(java.util.Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+        val startOfWeekMs = calendar.timeInMillis
+
+        val displayedTransactions = transactions.filter { tx ->
+            val matchesCategory = filterCategory == "All" || filterCategory.equals(tx.category, ignoreCase = true)
+            val matchesType = when (filterType) {
+                "Income" -> !tx.isExpense
+                "Expense" -> tx.isExpense
+                else -> true
+            }
+            val matchesDate = when (filterDateRange) {
+                "Today" -> SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(tx.date)) == todayStr
+                "This Week" -> tx.date >= startOfWeekMs
+                "This Month" -> isCurrentMonth(tx.date)
+                else -> true
+            }
+            val matchesQuery = searchQuery.isBlank() || tx.note.contains(searchQuery, ignoreCase = true) || tx.category.contains(searchQuery, ignoreCase = true)
+            matchesCategory && matchesType && matchesDate && matchesQuery
+        }
+
+        val filteredIncome = displayedTransactions.filter { !it.isExpense }.sumOf { it.amount }
+        val filteredExpense = displayedTransactions.filter { it.isExpense }.sumOf { it.amount }
+
+        // SUMMARY CARD FOR FILTERED RESULTS
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = currentCard),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Filtered Summary", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = currentText)
+                    Text("${displayedTransactions.size} items", fontSize = 12.sp, color = currentSubtext)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Income", fontSize = 11.sp, color = currentSubtext)
+                        Text(formatKsh(filteredIncome), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Green)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Expenses", fontSize = 11.sp, color = currentSubtext)
+                        Text(formatKsh(filteredExpense), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Red)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Net Total", fontSize = 11.sp, color = currentSubtext)
+                        val net = filteredIncome - filteredExpense
+                        Text(formatKsh(net), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (net >= 0) Green else Red)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         OutlinedTextField(
             value = searchQuery,
@@ -1196,60 +1361,63 @@ fun TransactionsScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
-        Text("Filter by Type", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
-        Spacer(Modifier.height(8.dp))
+        Text("Time Range", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = currentText)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All Time", "Today", "This Week", "This Month").forEach { range ->
+                FilterChip(
+                    selected = filterDateRange == range,
+                    onClick = { filterDateRange = range },
+                    label = { Text(range, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text("Filter by Type", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = currentText)
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Income", "Expense").forEach { type ->
                 FilterChip(
                     selected = filterType == type,
                     onClick = { filterType = type },
-                    label = { Text(type) }
+                    label = { Text(type, fontSize = 12.sp) }
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        Text("Filter by Category", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = currentText)
-        Spacer(Modifier.height(8.dp))
+        Text("Filter by Category", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = currentText)
+        Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             item {
                 FilterChip(
                     selected = filterCategory == "All",
                     onClick = { filterCategory = "All" },
-                    label = { Text("All") }
+                    label = { Text("All", fontSize = 12.sp) }
                 )
             }
             items(categories) { cat ->
                 FilterChip(
                     selected = filterCategory == cat,
                     onClick = { filterCategory = cat },
-                    label = { Text(cat) }
+                    label = { Text(cat, fontSize = 12.sp) }
                 )
             }
         }
 
         Spacer(Modifier.height(16.dp))
 
-        val displayedTransactions = transactions.filter { tx ->
-            val matchesCategory = filterCategory == "All" || filterCategory.equals(tx.category, ignoreCase = true)
-            val matchesType = when (filterType) {
-                "Income" -> !tx.isExpense
-                "Expense" -> tx.isExpense
-                else -> true
-            }
-            val matchesQuery = searchQuery.isBlank() || tx.note.contains(searchQuery, ignoreCase = true) || tx.category.contains(searchQuery, ignoreCase = true)
-            matchesCategory && matchesType && matchesQuery
-        }
-
         if (displayedTransactions.isEmpty()) {
             Spacer(Modifier.height(40.dp))
             EmptyStateCard(
                 icon = Icons.Rounded.Receipt,
                 title = "No transactions found",
-                subtitle = "Add transactions from the Dashboard or select a different category."
+                subtitle = "Try adjusting your filters or search query."
             )
         } else {
             displayedTransactions.forEach { transaction ->
@@ -1291,16 +1459,27 @@ fun TransactionsScreen(
                             }
                         }
 
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = (if (transaction.isExpense) "- " else "+ ") + formatKsh(transaction.amount),
                                 color = if (transaction.isExpense) Red else Green,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
+                                fontSize = 14.sp
                             )
                             IconButton(
+                                onClick = { editingTransaction = transaction },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Edit transaction",
+                                    tint = Green.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
                                 onClick = { onDeleteTransaction(transaction) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(30.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
