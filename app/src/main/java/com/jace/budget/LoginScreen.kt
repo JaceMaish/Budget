@@ -84,8 +84,11 @@ fun LoginScreen(
                 onValueChange = {
                     passcodeText = it
                     authError = false
+                    if (!isSettingUp && it.length >= 4) {
+                        onSuccess(it)
+                    }
                 },
-                label = { Text(if (isSettingUp) "Enter Passcode" else "Passcode") },
+                label = { Text(if (isSettingUp) "Enter Passcode" else "Passcode (e.g. 1234)") },
                 textStyle = LocalTextStyle.current.copy(color = Color.White),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),

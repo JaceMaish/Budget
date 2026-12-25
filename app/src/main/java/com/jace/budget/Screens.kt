@@ -553,15 +553,21 @@ fun DashboardScreen(
             return
         }
 
+        val noteDesc = noteText.trim().ifBlank { selectedCategory }
         onAddTransaction(
             Transaction(
                 amount = amount,
                 isExpense = isExpense,
-                note = noteText.trim(),
+                note = noteDesc,
                 category = selectedCategory,
                 emoji = selectedEmoji
             )
         )
+        android.widget.Toast.makeText(
+            context,
+            "Added ${if (isExpense) "Expense" else "Income"}: ${formatKsh(amount)} ($noteDesc) 🎉",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
 
         val newSpentToday = spentToday + if (isExpense) amount else 0.0
         if (dailyBudget > 0 && newSpentToday > dailyBudget) {
@@ -990,6 +996,7 @@ fun DashboardScreen(
                         if (value != null && value > 0) {
                             onUpdateDailyBudget(value)
                             budgetText = ""
+                            android.widget.Toast.makeText(context, "Daily limit set to ${formatKsh(value)}! ⚙️", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Green),
@@ -1047,6 +1054,7 @@ fun DashboardScreen(
                         if (value != null && value > 0) {
                             onUpdateMonthlyBudget(value)
                             monthlyBudgetText = ""
+                            android.widget.Toast.makeText(context, "Monthly goal set to ${formatKsh(value)}! 🎯", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Green),
@@ -1081,9 +1089,10 @@ fun DashboardScreen(
         OutlinedTextField(
             value = amountText,
             onValueChange = { amountText = it; inputError = false },
-            label = { Text("Amount (KSh)") },
+            label = { Text("Amount (KSh e.g. 500)") },
             textStyle = LocalTextStyle.current.copy(color = currentText),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = currentText, unfocusedTextColor = currentText,
                 focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
@@ -1095,8 +1104,9 @@ fun DashboardScreen(
         OutlinedTextField(
             value = noteText,
             onValueChange = { noteText = it },
-            label = { Text("Description") },
+            label = { Text("Description (e.g. Lunch with friends)") },
             textStyle = LocalTextStyle.current.copy(color = currentText),
+            singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = currentText, unfocusedTextColor = currentText,
                 focusedBorderColor = Green, unfocusedBorderColor = currentSubtext,
