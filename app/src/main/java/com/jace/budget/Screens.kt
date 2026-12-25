@@ -36,7 +36,7 @@ import java.util.Locale
 fun MainAppScaffold(onLock: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
 
     val transactions = remember {
         mutableStateListOf<Transaction>().apply {
@@ -134,6 +134,24 @@ fun MainAppScaffold(onLock: () -> Unit) {
                         indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
                     )
                 )
+
+                NavigationBarItem(
+                    icon = { Icon(Icons.Rounded.Savings, contentDescription = "Savings") },
+                    label = { Text("Savings") },
+                    selected = pagerState.currentPage == 4,
+                    onClick = {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(4)
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Green,
+                        selectedTextColor = Green,
+                        unselectedIconColor = currentSubtext,
+                        unselectedTextColor = currentSubtext,
+                        indicatorColor = if (isDarkMode) LightGreen else Color(0xFFE4F3ED)
+                    )
+                )
             }
         }
     ) { innerPadding ->
@@ -207,6 +225,12 @@ fun MainAppScaffold(onLock: () -> Unit) {
                     currentSubtext = currentSubtext
                 )
                 3 -> RecurringTransactionsScreen(
+                    isDarkMode = isDarkMode,
+                    currentCard = currentCard,
+                    currentText = currentText,
+                    currentSubtext = currentSubtext
+                )
+                4 -> SavingsGoalsScreen(
                     isDarkMode = isDarkMode,
                     currentCard = currentCard,
                     currentText = currentText,
